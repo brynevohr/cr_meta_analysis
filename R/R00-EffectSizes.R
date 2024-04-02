@@ -11,7 +11,7 @@ library(readxl)
 library(camrprojects)
 
 # update file path with the location of Dropbox on your computer
-chr_file_path <- '/Users/brynevohr/Dropbox (Partners HealthCare)/Systematic Review/'
+chr_file_path <- '/Users/emmakraus/Desktop/'
 
 df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Effect Size Coding.xlsx'), sheet = 'Sheet2') |>
   filter(!is.na(Outcome)) |>
@@ -64,5 +64,5 @@ df_means_calc <- df_raw_means |>
 
 # calculate odds ratio then convert to Cohen's d
 df_raw_counts 
-
+#wald OR from class 5?? find
 # TODO: finalize effect size calculations, turn into function
