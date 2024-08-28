@@ -3,3 +3,7 @@
 .Rhistory
 .RData
 .Ruserdata
+
+# Exclude the local data directory.
+/data/*
+!/data/README.md
