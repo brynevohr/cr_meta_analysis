@@ -11,7 +11,7 @@ library(readxl)
 library(camrprojects)
 
 # update file path with the location of Dropbox on your computer
-chr_file_path <- '/Users/brynevohr/Dropbox (Partners HealthCare)/Systematic Review'
+chr_file_path <- config::get('input-root')$dropbox
 
 df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Effect Size Coding.xlsx'), sheet = 'Sheet2') |>
   filter(!is.na(Outcome)) |>

@@ -1,0 +1,26 @@
+# See packages `camrprojects` and `config` for how this file should be
+# structured. This configuration file is in YAML format which is sensitive to
+# indentation and must end with an empty line.
+
+# Default configuration, everything inherits from this.
+default:
+
+  # Project name. This will prefix files generated with camr_name_file.
+  project: 'MetaAnalysis'
+  
+  ## Locations for input files.
+  input-root:
+    dropbox: /Users/default/Dropbox (Partners HealthCare)/Systematic Review
+    local: !expr file.path(getwd(), 'data')
+
+  # Locations to place output files.
+  
+  output-root:
+    dropbox: /Users/default/Dropbox (Partners HealthCare)/Systematic Review
+    local: !expr file.path(getwd(), 'data')
+
+  # Enable any "debugging" options.
+  debug: true
+
+  # Use `future` with `targets` to process pipeline targets in parallel.
+  parallel: false
