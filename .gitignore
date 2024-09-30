@@ -9,6 +9,7 @@
 **.html
 
 # Exclude project files and hidden special files.
+**.DS_Store
 *.Rproj
 .Rproj.user
 .Rhistory

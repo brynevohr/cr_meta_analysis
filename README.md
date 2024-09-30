@@ -4,7 +4,7 @@ Project: Neural Substrates of Cue Reactivity among Adults Receiving Treatment fo
 
 Data processing and analyses for Jodi Gilman's cue reactivity meta-analysis.
 
-Maintained by Bryn Evohr ([bevohr\@mgh.harvard.edu](mailto:bevohr@mgh.harvard.edu){.email})
+Maintained by Bryn Evohr ([bevohr\@mgh.harvard.edu](mailto:bevohr@mgh.harvard.edu))
 
 ## Set Up
 

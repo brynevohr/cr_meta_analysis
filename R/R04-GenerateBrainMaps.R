@@ -1,0 +1,140 @@
+# R04-GenerateBrainMaps.R
+# Report to generate files for SPM analysis.
+#
+# Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
+# Last Modified: 2024-09-30
+
+#### Load Data ####
+
+targets::tar_load_globals()
+tar_load(df_coord_info)
+
+#### Generate Files ####
+
+##### Task X Time Contrasts #####
+
+df_coord_time <- df_coord_info |>
+  filter(Contrast.Type == 'Task X Time') |>
+  mutate(
+    T.Value = abs(T.Value),
+    T.Value = case_when(
+      Time.Contrast == 'Pre>Post' ~ -1 * T.Value,
+      Time.Contrast == 'Post>Pre' ~ T.Value
+    ),
+    N1 = case_when(
+      is.na(N.Sample2) ~ N.Total.Sample1,
+      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
+    ),
+    # everyone scanned at time one was also scanned at time 2 for these coordinates
+    N2 = N1,
+    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
+  )
+
+df_coord_time_sep <- df_coord_time |>
+  transmute(
+    Study.ID,
+    N1,
+    N2,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_time_prepped <- df_coord_time |>
+  left_join(df_coord_time_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files_time <- df_coord_time_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files_time)) {
+  
+  df_coord_time_prepped |>
+    filter(FileName == vchr_files_time[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_time_file
+  
+  write.table(df_coord_time_file, file = paste0('data/time_20240930/', vchr_files_time[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_study_table_time <- df_coord_time_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N1,
+    n2 = N2,
+    t_thr = T.Threshold,
+  )|>
+  distinct()
+
+write.table(df_study_table_time, file = 'data/time_20240930/sdm_table.txt', sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
+
+##### All Contrasts #####
+
+df_coord_all <- df_coord_info |>
+  mutate(
+    T.Value = abs(T.Value),
+    N = case_when(
+      is.na(N.Sample2) ~ N.Total.Sample1,
+      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
+    ),
+    T.Threshold = qt(P.Threshold / 2, N-1, lower.tail = FALSE)
+  ) 
+
+df_coord_sep <- df_coord_all |>
+  transmute(
+    Study.ID,
+    N,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_prepped <- df_coord_all |>
+  left_join(df_coord_sep, by = join_by(Study.ID, N, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files <- df_coord_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files)) {
+  
+  df_coord_prepped |>
+    filter(FileName == vchr_files[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_file
+  
+  write.table(df_coord_file, file = paste0('data/all_20240927/', vchr_files[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_study_table <- df_coord_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N,
+    t_thr = T.Threshold,
+  )|>
+  distinct()
+
+write.table(df_study_table, file = 'data/all_20240927/sdm_table.txt', sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
+

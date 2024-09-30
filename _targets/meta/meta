@@ -1,0 +1,6 @@
+name|type|data|command|depend|seed|path|time|size|bytes|format|repository|iteration|parent|children|seconds|warnings|error
+chr_file_path|object|7254bf3a2bce31f6|||||||||||||||
+df_coord_info|stem|8ac9e09c1347e2fd|4b64500ecd2c310e|671827e8d6a5524e|1981756115||t19993.8207757186s|da445b6c34cd9ad3|14677|rds|local|vector|||0.166||
+df_covidence_info|stem|64ce709664804430|6b13cba5b44bc2b5|9e8dcc742f73c550|-320007180||t19992.5677042056s|9033f923ee77f5e8|1922|rds|local|vector|||0.095||
+func_brain_coord|function|bb918d06d91c9f1d|||||||||||||||
+func_cov_data|function|ae8b1837a2e5c1d4|||||||||||||||

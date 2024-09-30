@@ -25,7 +25,8 @@ df_raw_means <- df_data_raw |>
 
 df_raw_counts <- df_data_raw |>
   filter(!is.na(`Count1 (using)`)) |>
-  select(-c(starts_with('M'), starts_with('SD'), starts_with('SE')))
+  select(-c(starts_with('M'), starts_with('SD'), starts_with('SE'))) |>
+  select(1:8)
 
 #### Compute Effect Sizes ####
 
@@ -89,6 +90,44 @@ df_means_calc <- df_raw_means |>
   )
 
 # calculate odds ratio then convert to Cohen's d
-df_raw_counts 
+
+df_raw_counts |>
+  rename(
+    CountUsing.T1 = `Count1 (using)`,
+    CountUsing.T2 = `Count2 (using)`,
+  ) |>
+  filter(CountUsing.T1 == 0) |>
+  mutate(
+    CountUsing.T2,
+    CountNotUsing.T2 = N2 - CountUsing.T2
+  ) |> 
+  group_by(Study) |> 
+  filter(any(row_number() == 2)) |>
+  ungroup() |>
+  mutate(
+    Condition = case_when(
+      str_detect(`Study Group`, 'Control|Placebo|sham|only|relapse prevention|Acamprosate') ~ 'Placebo',
+      `Study Group` == 'Intensive Withdraw Treatment (Not Abstinent)' ~'Placebo',
+      TRUE ~ 'Treatment'
+    ),
+    .after = Study
+  ) |>
+  select(Study, Condition, starts_with('Count')) |> 
+  pivot_wider(
+    names_from = Condition,
+    values_from = c(CountUsing.T1, CountUsing.T2, CountNotUsing.T2)
+  ) |> 
+  View()
+
+df_counts_calc <- df_raw_counts |>
+  mutate(
+    OddsUsing.T1 = `Count1 (using)`,
+    OddsNotUsing.T1 = N1 - `Count1 (using)`,
+    OddsUsing.T2 = `Count2 (using)`,
+    OddsNotUsing.T2 = N2 - `Count2 (using)`,
+    Odds_Using_T1 = OddsUsing.T1/OddsNotUsing.T1,
+    Odds_Using_T2 = OddsUsing.T2/OddsNotUsing.T2,
+    #Odds_Ratio = 
+  )
 #wald OR from class 5?? find
 # TODO: finalize effect size calculations, turn into function
