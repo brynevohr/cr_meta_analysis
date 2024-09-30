@@ -2,7 +2,7 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-09-27
+# Last Modified: 2024-09-30
 
 func_brain_coord <- function (chr_file_path) {
   
@@ -82,7 +82,9 @@ func_brain_coord <- function (chr_file_path) {
       ),
       FileName = paste0(Study.ID |> str_remove_all('-| '), '.', File.Type, '_', Coord.Specify, '.txt')
     ) |>
-    select(-c(Coordinate.Type, File.Type, Txt.File, Coord.Specify))
+    select(-c(Coordinate.Type, File.Type, Txt.File, Coord.Specify)) |>
+    mutate(across(c(X,Y,Z), ~str_remove_all(.x, ' '))) |> 
+    mutate(across(c(X,Y,Z), parse_number))
   
 }
 
