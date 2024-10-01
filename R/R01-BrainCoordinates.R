@@ -2,7 +2,7 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-09-30
+# Last Modified: 2024-10-01
 
 func_brain_coord <- function (chr_file_path) {
   
@@ -83,8 +83,27 @@ func_brain_coord <- function (chr_file_path) {
       FileName = paste0(Study.ID |> str_remove_all('-| '), '.', File.Type, '_', Coord.Specify, '.txt')
     ) |>
     select(-c(Coordinate.Type, File.Type, Txt.File, Coord.Specify)) |>
-    mutate(across(c(X,Y,Z), ~str_remove_all(.x, ' '))) |> 
-    mutate(across(c(X,Y,Z), parse_number))
+    mutate(across(c(X,Y,Z), parse_number)) |>
+    mutate(
+      T.Value = abs(T.Value),
+      T.Value = case_when(
+        Contrast.Type == 'Task alone' & Cue.Contrast == 'Neutral>Drug' ~ -1 * T.Value,
+        Contrast.Type == 'Task alone' & Cue.Contrast == 'Drug>Neutral' ~ T.Value,
+        Contrast.Type == 'Task X Time' & Time.Contrast == 'Pre>Post' ~ -1 * T.Value,
+        Contrast.Type == 'Task X Time' & Time.Contrast == 'Post>Pre' ~ T.Value,
+        Contrast.Type == 'Task X Outcome' & Outcome.Contrast == 'Bad' ~ -1 * T.Value,
+        Contrast.Type == 'Task X Outcome' & Outcome.Contrast == 'Good' ~ T.Value,
+        Contrast.Type == 'Task X Treatment' & Treatment.Contrast == 'Placebo>Treatment' & Cue.Contrast == 'Drug>Neutral' ~ -1 * T.Value,
+        Contrast.Type == 'Task X Treatment' & Treatment.Contrast == 'Treatment>Placebo' & Cue.Contrast == 'Drug>Neutral' ~ T.Value,
+        Contrast.Type == 'Task X Treatment' & Treatment.Contrast == 'Placebo>Treatment' & Cue.Contrast == 'Neutral>Drug' ~ T.Value,
+        Contrast.Type == 'Task X Treatment' & Treatment.Contrast == 'Treatment>Placebo' & Cue.Contrast == 'Neutral>Drug' ~ -1 * T.Value,
+        Contrast.Type == 'Task X Group' & Group.Contrast == 'Control>Patient' & Cue.Contrast == 'Drug>Neutral' ~ -1 * T.Value,
+        Contrast.Type == 'Task X Group' & Treatment.Contrast == 'Patient>Control' & Cue.Contrast == 'Drug>Neutral' ~ T.Value,
+        Contrast.Type == 'Task X Group' & Treatment.Contrast == 'Control>Patient' & Cue.Contrast == 'Neutral>Drug' ~ T.Value,
+        Contrast.Type == 'Task X Group' & Treatment.Contrast == 'Patient>Control' & Cue.Contrast == 'Neutral>Drug' ~ -1 * T.Value,
+        TRUE ~ T.Value
+      ),
+    )
   
 }
 
