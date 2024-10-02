@@ -2,7 +2,7 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-01
+# Last Modified: 2024-10-02
 
 #### Load Data ####
 
@@ -72,6 +72,68 @@ df_study_table_time <- df_coord_time_prepped |>
   distinct()
 
 write.table(df_study_table_time, file = paste0(chr_file_path, '/Results/time_20240930/sdm_table.txt'), sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
+##### Task X Time Contrasts #####
+
+df_coord_outcome <- df_coord_info |>
+  filter(Contrast.Type == 'Task X Outcome') |>
+  mutate(
+    N1 = case_when(
+      is.na(N.Sample2) ~ N.Total.Sample1,
+      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
+    ),
+    # everyone scanned at time one was also scanned at time 2 for these coordinates
+    N2 = N1,
+    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
+  )
+
+df_coord_outcome_sep <- df_coord_outcome |>
+  transmute(
+    Study.ID,
+    N1,
+    N2,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_outcome_prepped <- df_coord_outcome |>
+  left_join(df_coord_outcome_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files_outcome <- df_coord_outcome_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files_outcome)) {
+  
+  df_coord_outcome_prepped |>
+    filter(FileName == vchr_files_outcome[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_outcome_file
+  
+  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_20241002/', vchr_files_outcome[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_study_table_outcome <- df_coord_outcome_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N1,
+    n2 = N2,
+    t_thr = T.Threshold,
+  )|>
+  distinct()
+
+write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_20241002/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### All Contrasts (Abs) #####
