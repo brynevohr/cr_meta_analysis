@@ -195,6 +195,65 @@ df_study_table_treatment <- df_coord_treatment_prepped |>
 write.table(df_study_table_treatment, file = paste0(chr_file_path, '/Results/treatment_20241002/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
+##### Task X Group Contrasts #####
+
+df_coord_group <- df_coord_info |>
+  filter(Contrast.Type == 'Task X Group') |>
+  mutate(
+    N1 = N.Total.Sample1,
+    N2 = N.Sample2,
+    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
+  )
+
+df_coord_group_sep <- df_coord_group |>
+  transmute(
+    Study.ID,
+    N1,
+    N2,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_group_prepped <- df_coord_group |>
+  left_join(df_coord_group_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files_group <- df_coord_group_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files_group)) {
+  
+  df_coord_group_prepped |>
+    filter(FileName == vchr_files_group[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_group_file
+  
+  write.table(df_coord_group_file, file = paste0(chr_file_path, '/Results/group_20241002/', vchr_files_group[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_study_table_group <- df_coord_group_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N1,
+    n2 = N2,
+    t_thr = T.Threshold,
+  )|>
+  distinct()
+
+write.table(df_study_table_group, file = paste0(chr_file_path, '/Results/group_20241002/sdm_table.txt'), sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
+
 ##### All Contrasts (Abs) #####
 
 df_coord_all <- df_coord_info |>
@@ -312,3 +371,61 @@ df_study_table <- df_coord_prepped |>
 write.table(df_study_table, file = paste0(chr_file_path, '/Results/all_20241001/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
+##### 3+4 Way Contrasts #####
+
+df_coord_multi <- df_coord_info |>
+  filter(str_count(Contrast.Type, ' X ')>=2) |>
+  mutate(
+    N1 = N.Total.Sample1,
+    N2 = N.Sample2,
+    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
+  )
+
+df_coord_multi_sep <- df_coord_multi |>
+  transmute(
+    Study.ID,
+    N1,
+    N2,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_multi_prepped <- df_coord_multi |>
+  left_join(df_coord_multi_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files_multi <- df_coord_multi_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files_multi)) {
+  
+  df_coord_multi_prepped |>
+    filter(FileName == vchr_files_multi[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_multi_file
+  
+  write.table(df_coord_multi_file, file = paste0(chr_file_path, '/Results/multi_20241002/', vchr_files_multi[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_study_table_multi <- df_coord_multi_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N1,
+    n2 = N2,
+    t_thr = T.Threshold,
+  )|>
+  distinct()
+
+write.table(df_study_table_multi, file = paste0(chr_file_path, '/Results/multi_20241002/sdm_table.txt'), sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
