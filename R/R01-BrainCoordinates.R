@@ -2,7 +2,7 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-01
+# Last Modified: 2024-10-11
 
 func_brain_coord <- function (chr_file_path) {
   
@@ -41,7 +41,7 @@ func_brain_coord <- function (chr_file_path) {
       Group.Contrast,
       Outcome.Contrast = case_when(
         str_detect(Outcome.Contrast, 'Abstinent>Relapse|good') ~ 'Good',
-        str_detect(Outcome.Contrast, 'Relapse>Abstinent|bad') ~ 'Bad'
+        str_detect(Outcome.Contrast, 'Relapse>Abstinent|bad|worse') ~ 'Bad'
       ),
       Time = Time |> recode('Both (Pre and During)' = 'Both', 'Both (Pre and Post)' = 'Both'),
       Sample = case_when(
