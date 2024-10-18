@@ -2,7 +2,7 @@
 # Script to process and clean study data from Covidence.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-09-26
+# Last Modified: 2024-10-18
 
 func_cov_data <- function (chr_file_path) {
   
@@ -10,10 +10,10 @@ func_cov_data <- function (chr_file_path) {
   
   df_covidence_info <- df_covidence_raw |>
     transmute(
-      Study = `Study ID`,
+      Study.ID = `Study ID`,
       Gender = Gender |> factor(),
       Study.Design = `Study design` |> recode('Other: Study 1: Cohort \r\nStudy 2: Non-Randomized Experimental Study' = 'Cohort study, Non-randomised experimental study'),
-      Study.Design = ifelse(str_detect(Study, 'Machielsen'), 'Randomised controlled trial', Study.Design),
+      Study.Design = ifelse(str_detect(Study.ID, 'Machielsen'), 'Randomised controlled trial', Study.Design),
       Cue.Type = `Cue Type` |> recode('Audio-Visual (video w/audio. both cues)' = 'Audio-Visual', 'Images' = 'Visual (Images)', 'Imagery (descriptions)' = 'Imagery', 'Imagining cues to trigger craving and handling and smelling favorite alcoholic beverage' = 'Imagery, Olfaction', 'Other' = 'Visual (Videos)'),
       Drug.Type = `Drug Type` |> recode('Alcohol ; Cocaine ; Amphetamines' = 'Stimulants', 'Alcohol ; Cocaine ; Opioids ; Amphetamines  ; Cannabis ; Other' = 'Alcohol, Opioids, Stimulants, Cannabis, Hallucinogens', 'Amphetamines' = 'Stimulants', 'Cocaine' = 'Stimulants'),
       Treatment.Type = `Treatment Type` |> str_replace_all(' ; ', ', '),

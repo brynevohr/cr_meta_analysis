@@ -2,7 +2,7 @@
 # Compute effect sizes for individual studies.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-04-02
+# Last Modified: 2024-10-16
 
 #### Load Libraries and Data ####
 
@@ -13,7 +13,7 @@ library(camrprojects)
 # update file path with the location of Dropbox on your computer
 chr_file_path <- config::get('input-root')$dropbox
 
-df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Effect Size Coding.xlsx'), sheet = 'Sheet2') |>
+df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Data Extraction/Effect Size Coding.xlsx'), sheet = 'Sheet2') |>
   filter(!is.na(Outcome)) |>
   select(-c(contains('Question'), contains('Comment')))
 
