@@ -2,7 +2,7 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-11
+# Last Modified: 2024-10-18
 
 #### Load Data ####
 
@@ -613,3 +613,61 @@ df_study_table_multi <- df_coord_multi_prepped |>
 
 write.table(df_study_table_multi, file = paste0(chr_file_path, '/Results/multi_20241002/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
+
+#### Summary Tables ####
+
+df_coord_all |>
+  select(Study.ID, N) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Studies = length(Study.ID),
+    N = sum(N)
+  )
+
+df_coord_all |>
+  select(Study.ID, N) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Studies = length(Study.ID),
+    N = sum(N)
+  )
+
+df_coord_time |>
+  select(Study.ID, N1) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N1)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Studies = length(Study.ID),
+    N = sum(N1)
+  )
+
+df_coord_outcome |>
+  select(Study.ID, N1) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N1)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Studies = length(Study.ID),
+    N = sum(N1)
+  )
+
+df_coord_info |>
+  left_join(df_covidence_info, by = 'Study.ID') |>
+  select(Study.ID, Drug.Type) |>
+  distinct() |>
+  group_by(Drug.Type) |>
+  count() |>
+  arrange(n)
