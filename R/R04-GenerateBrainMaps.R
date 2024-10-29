@@ -2,7 +2,7 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-18
+# Last Modified: 2024-10-29
 
 #### Load Data ####
 
@@ -85,6 +85,8 @@ df_coord_outcome <- df_coord_info |>
     ),
     # everyone scanned at time one was also scanned at time 2 for these coordinates
     N2 = N1,
+    # for corrected p = .05, change to uncorrected p = .001
+    P.Threshold = ifelse(P.Threshold == .05, .001, P.Threshold),
     T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
   )
 
@@ -120,7 +122,7 @@ for (i in 1:length(vchr_files_outcome)) {
     filter(FileName == vchr_files_outcome[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_outcome_file
   
-  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_20241002/', vchr_files_outcome[i]), sep = ",",
+  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_20241021/', vchr_files_outcome[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -134,12 +136,12 @@ df_study_table_outcome <- df_coord_outcome_prepped |>
   )|>
   distinct()
 
-write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_20241002/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_20241021/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### Task X Outcome Contrasts (Pre/During) #####
 
-df_coord_outcome <- df_coord_info |>
+df_coord_outcome_pre <- df_coord_info |>
   filter(Contrast.Type == 'Task X Outcome' & Time != 'Post Treatment') |>
   mutate(
     N1 = case_when(
@@ -151,7 +153,7 @@ df_coord_outcome <- df_coord_info |>
     T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
   )
 
-df_coord_outcome_sep <- df_coord_outcome |>
+df_coord_outcome_sep <- df_coord_outcome_pre |>
   transmute(
     Study.ID,
     N1,
@@ -165,7 +167,7 @@ df_coord_outcome_sep <- df_coord_outcome |>
   ) |>
   ungroup()
 
-df_coord_outcome_prepped <- df_coord_outcome |>
+df_coord_outcome_prepped <- df_coord_outcome_pre |>
   left_join(df_coord_outcome_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
   mutate(
     Study.ID = paste0(row, Study.ID),
@@ -242,7 +244,7 @@ for (i in 1:length(vchr_files_treatment)) {
     filter(FileName == vchr_files_treatment[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_treatment_file
   
-  write.table(df_coord_treatment_file, file = paste0(chr_file_path, '/Results/treatment_20241002/', vchr_files_treatment[i]), sep = ",",
+  write.table(df_coord_treatment_file, file = paste0(chr_file_path, '/Results/treatment_20241029/', vchr_files_treatment[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -256,7 +258,7 @@ df_study_table_treatment <- df_coord_treatment_prepped |>
   )|>
   distinct()
 
-write.table(df_study_table_treatment, file = paste0(chr_file_path, '/Results/treatment_20241002/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_treatment, file = paste0(chr_file_path, '/Results/treatment_20241029/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### Task X Group Contrasts #####
@@ -628,13 +630,17 @@ df_coord_all |>
     N = sum(N)
   )
 
-df_coord_all |>
-  select(Study.ID, N) |>
+df_coord_treatment |>
+  select(Study.ID, N1, N2) |>
   distinct() |> 
-  arrange(Study.ID, desc(N)) |> 
+  arrange(Study.ID, desc(N1)) |> 
   group_by(Study.ID) |>
   filter(row_number() == 1) |> 
   ungroup() |>
+  mutate(
+    # Li 2020 is a within subjects crossover design (don't double-count)
+    N = ifelse(Study.ID == 'Li 2020', N1, rowSums(across(matches('N\\d{1}$')))),
+  ) |>
   summarise(
     Studies = length(Study.ID),
     N = sum(N)
@@ -652,7 +658,7 @@ df_coord_time |>
     N = sum(N1)
   )
 
-df_coord_outcome |>
+df_coord_outcome_pre |>
   select(Study.ID, N1) |>
   distinct() |> 
   arrange(Study.ID, desc(N1)) |> 
@@ -671,3 +677,4 @@ df_coord_info |>
   group_by(Drug.Type) |>
   count() |>
   arrange(n)
+
