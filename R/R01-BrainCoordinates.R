@@ -2,7 +2,7 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-11
+# Last Modified: 2024-12-16
 
 func_brain_coord <- function (chr_file_path) {
   
@@ -26,7 +26,7 @@ func_brain_coord <- function (chr_file_path) {
     select(-instance)
   
   df_coord_raw <- read_xlsx(file.path(chr_file_path, 'Data Extraction/Brain_Coordinates.xlsx')) |>
-    select(-starts_with('...'), -checked.for.sign) |>
+    select(-starts_with('...')) |>
     rename(
       N1 = `N.OneSample.Sample1 (All or Treatment)`,
       N2 = `N.Sample2 (Placebo or Controls)`
@@ -65,7 +65,11 @@ func_brain_coord <- function (chr_file_path) {
       Y,
       Z,
       T.Value = t.value,
-      P.Threshold = ifelse(`threshold type` == 'Z-max' & threshold == 2.300, 0.0214, threshold)
+      P.Threshold = ifelse(corrected == 'y' & threshold == 0.05, 0.001, threshold),
+      Outcome.Type = case_when(
+        str_detect(outcome.type, 'abstinen|drinking|urine|lapse') ~ 'Direct',
+        str_detect(outcome.type, 'craving|retention') ~ 'Proxy'
+      )
     ) |>
     select(-c(VST.N1))
   

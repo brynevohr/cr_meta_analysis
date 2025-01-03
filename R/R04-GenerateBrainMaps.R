@@ -2,7 +2,7 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-29
+# Last Modified: 2024-12-17
 
 #### Load Data ####
 
@@ -58,7 +58,7 @@ for (i in 1:length(vchr_files_time)) {
     filter(FileName == vchr_files_time[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_time_file
   
-  write.table(df_coord_time_file, file = paste0(chr_file_path, '/Results/time_20240930/', vchr_files_time[i]), sep = ",",
+  write.table(df_coord_time_file, file = paste0(chr_file_path, '/Results/time_20241217/', vchr_files_time[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -72,12 +72,13 @@ df_study_table_time <- df_coord_time_prepped |>
   )|>
   distinct()
 
-write.table(df_study_table_time, file = paste0(chr_file_path, '/Results/time_20240930/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_time, file = paste0(chr_file_path, '/Results/time_20241217/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
+
 ##### Task X Outcome Contrasts #####
 
 df_coord_outcome <- df_coord_info |>
-  filter(Contrast.Type == 'Task X Outcome') |>
+  filter(Contrast.Type == 'Task X Outcome' & Time != 'Post Treatment') |>
   mutate(
     N1 = case_when(
       is.na(N.Sample2) ~ N.Total.Sample1,
@@ -85,8 +86,6 @@ df_coord_outcome <- df_coord_info |>
     ),
     # everyone scanned at time one was also scanned at time 2 for these coordinates
     N2 = N1,
-    # for corrected p = .05, change to uncorrected p = .001
-    P.Threshold = ifelse(P.Threshold == .05, .001, P.Threshold),
     T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
   )
 
@@ -122,7 +121,7 @@ for (i in 1:length(vchr_files_outcome)) {
     filter(FileName == vchr_files_outcome[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_outcome_file
   
-  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_20241021/', vchr_files_outcome[i]), sep = ",",
+  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_pre_20241216/', vchr_files_outcome[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -133,79 +132,17 @@ df_study_table_outcome <- df_coord_outcome_prepped |>
     n1 = N1,
     n2 = N2,
     t_thr = T.Threshold,
+    outcome_type = Outcome.Type |> case_match('Direct' ~ 0, 'Proxy' ~ 1)
   )|>
   distinct()
 
-write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_20241021/sdm_table.txt'), sep = "\t",
-            row.names = FALSE, col.names = TRUE, quote = FALSE)
-
-##### Task X Outcome Contrasts (Pre/During) #####
-
-df_coord_outcome_pre <- df_coord_info |>
-  filter(Contrast.Type == 'Task X Outcome' & Time != 'Post Treatment') |>
-  mutate(
-    N1 = case_when(
-      is.na(N.Sample2) ~ N.Total.Sample1,
-      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
-    ),
-    # everyone scanned at time one was also scanned at time 2 for these coordinates
-    N2 = N1,
-    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
-  )
-
-df_coord_outcome_sep <- df_coord_outcome_pre |>
-  transmute(
-    Study.ID,
-    N1,
-    N2,
-    T.Threshold,
-  ) |>
-  distinct() |>
-  group_by(Study.ID) |>
-  mutate(
-    row = row_number()
-  ) |>
-  ungroup()
-
-df_coord_outcome_prepped <- df_coord_outcome_pre |>
-  left_join(df_coord_outcome_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
-  mutate(
-    Study.ID = paste0(row, Study.ID),
-    FileName = paste0(row, FileName)
-  )
-
-vchr_files_outcome <- df_coord_outcome_prepped |>
-  select(FileName) |>
-  distinct() |>
-  pull()
-
-for (i in 1:length(vchr_files_outcome)) {
-  
-  df_coord_outcome_prepped |>
-    filter(FileName == vchr_files_outcome[i]) |>
-    select(X, Y, Z, T.Value) -> df_coord_outcome_file
-  
-  write.table(df_coord_outcome_file, file = paste0(chr_file_path, '/Results/outcome_pre_20241011/', vchr_files_outcome[i]), sep = ",",
-              row.names = FALSE, col.names = FALSE)
-  
-}
-
-df_study_table_outcome <- df_coord_outcome_prepped |>
-  transmute(
-    study = Study.ID |> str_remove_all('-| '),
-    n1 = N1,
-    n2 = N2,
-    t_thr = T.Threshold,
-  )|>
-  distinct()
-
-write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_pre_20241011/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_outcome, file = paste0(chr_file_path, '/Results/outcome_pre_20241216/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### Task X Treatment Contrasts #####
 
 df_coord_treatment <- df_coord_info |>
-  filter(Contrast.Type == 'Task X Treatment') |>
+  filter(Contrast.Type == 'Task X Treatment' & Time != 'Pre Treatment') |>
   mutate(
     N1 = N.Total.Sample1,
     N2 = N.Sample2,
@@ -244,7 +181,7 @@ for (i in 1:length(vchr_files_treatment)) {
     filter(FileName == vchr_files_treatment[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_treatment_file
   
-  write.table(df_coord_treatment_file, file = paste0(chr_file_path, '/Results/treatment_20241029/', vchr_files_treatment[i]), sep = ",",
+  write.table(df_coord_treatment_file, file = paste0(chr_file_path, '/Results/treatment_post_20241216/', vchr_files_treatment[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -258,7 +195,7 @@ df_study_table_treatment <- df_coord_treatment_prepped |>
   )|>
   distinct()
 
-write.table(df_study_table_treatment, file = paste0(chr_file_path, '/Results/treatment_20241029/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_treatment, file = paste0(chr_file_path, '/Results/treatment_post_20241216/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### Task X Group Contrasts #####
@@ -303,7 +240,7 @@ for (i in 1:length(vchr_files_group)) {
     filter(FileName == vchr_files_group[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_group_file
   
-  write.table(df_coord_group_file, file = paste0(chr_file_path, '/Results/group_20241002/', vchr_files_group[i]), sep = ",",
+  write.table(df_coord_group_file, file = paste0(chr_file_path, '/Results/group_20241217/', vchr_files_group[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -317,71 +254,13 @@ df_study_table_group <- df_coord_group_prepped |>
   )|>
   distinct()
 
-write.table(df_study_table_group, file = paste0(chr_file_path, '/Results/group_20241002/sdm_table.txt'), sep = "\t",
+write.table(df_study_table_group, file = paste0(chr_file_path, '/Results/group_20241217/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
-##### All Contrasts (Abs) #####
+##### All Contrasts #####
 
 df_coord_all <- df_coord_info |>
-  mutate(
-    T.Value = abs(T.Value),
-    N = case_when(
-      is.na(N.Sample2) ~ N.Total.Sample1,
-      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
-    ),
-    T.Threshold = qt(P.Threshold / 2, N-1, lower.tail = FALSE)
-  ) 
-
-df_coord_sep <- df_coord_all |>
-  transmute(
-    Study.ID,
-    N,
-    T.Threshold,
-  ) |>
-  distinct() |>
-  group_by(Study.ID) |>
-  mutate(
-    row = row_number()
-  ) |>
-  ungroup()
-
-df_coord_prepped <- df_coord_all |>
-  left_join(df_coord_sep, by = join_by(Study.ID, N, T.Threshold)) |>
-  mutate(
-    Study.ID = paste0(row, Study.ID),
-    FileName = paste0(row, FileName)
-  )
-
-vchr_files <- df_coord_prepped |>
-  select(FileName) |>
-  distinct() |>
-  pull()
-
-for (i in 1:length(vchr_files)) {
-  
-  df_coord_prepped |>
-    filter(FileName == vchr_files[i]) |>
-    select(X, Y, Z, T.Value) -> df_coord_file
-  
-  write.table(df_coord_file, file = paste0(chr_file_path, '/Results/all_abs_20240930/', vchr_files[i]), sep = ",",
-              row.names = FALSE, col.names = FALSE)
-  
-}
-
-df_study_table <- df_coord_prepped |>
-  transmute(
-    study = Study.ID |> str_remove_all('-| '),
-    n1 = N,
-    t_thr = T.Threshold,
-  )|>
-  distinct()
-
-write.table(df_study_table, file = paste0(chr_file_path, '/Results/all_abs_20240930/sdm_table.txt'), sep = "\t",
-            row.names = FALSE, col.names = TRUE, quote = FALSE)
-
-##### All Contrasts (Pos/Neg) #####
-
-df_coord_all <- df_coord_info |>
+  left_join(df_covidence_info, by = 'Study.ID') |>
   mutate(
     N = case_when(
       is.na(N.Sample2) ~ N.Total.Sample1,
@@ -421,7 +300,7 @@ for (i in 1:length(vchr_files)) {
     filter(FileName == vchr_files[i]) |>
     select(X, Y, Z, T.Value) -> df_coord_file
   
-  write.table(df_coord_file, file = paste0(chr_file_path, '/Results/all_20241001/', vchr_files[i]), sep = ",",
+  write.table(df_coord_file, file = paste0(chr_file_path, '/Results/all_20241217/', vchr_files[i]), sep = ",",
               row.names = FALSE, col.names = FALSE)
   
 }
@@ -431,130 +310,12 @@ df_study_table <- df_coord_prepped |>
     study = Study.ID |> str_remove_all('-| '),
     n1 = N,
     t_thr = T.Threshold,
-  )|>
+    drug_type = Drug.Type |> recode('Alcohol, Opioids, Stimulants, Cannabis, Hallucinogens' = 'All'),
+    drug_type_num = drug_type |> factor() |> as.integer()
+  ) |>
   distinct()
 
-write.table(df_study_table, file = paste0(chr_file_path, '/Results/all_20241001/sdm_table.txt'), sep = "\t",
-            row.names = FALSE, col.names = TRUE, quote = FALSE)
-
-##### All Contrasts (Pos/Neg) - Alcohol #####
-
-df_coord_all_alc <- df_coord_info |>
-  left_join(df_covidence_info, by = c('Study.ID' = 'Study')) |>
-  filter(Drug.Type == 'Alcohol') |>
-  mutate(
-    N = case_when(
-      is.na(N.Sample2) ~ N.Total.Sample1,
-      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
-    ),
-    T.Threshold = qt(P.Threshold / 2, N-1, lower.tail = FALSE)
-  ) 
-
-df_coord_sep_alc <- df_coord_all_alc |>
-  transmute(
-    Study.ID,
-    N,
-    T.Threshold,
-  ) |>
-  distinct() |>
-  group_by(Study.ID) |>
-  mutate(
-    row = row_number()
-  ) |>
-  ungroup()
-
-df_coord_prepped_alc <- df_coord_all_alc |>
-  left_join(df_coord_sep_alc, by = join_by(Study.ID, N, T.Threshold)) |>
-  mutate(
-    Study.ID = paste0(row, Study.ID),
-    FileName = paste0(row, FileName)
-  )
-
-vchr_files_alc <- df_coord_prepped_alc |>
-  select(FileName) |>
-  distinct() |>
-  pull()
-
-for (i in 1:length(vchr_files_alc)) {
-  
-  df_coord_prepped_alc |>
-    filter(FileName == vchr_files_alc[i]) |>
-    select(X, Y, Z, T.Value) -> df_coord_file_alc
-  
-  write.table(df_coord_file_alc, file = paste0(chr_file_path, '/Results/all_alc_20241011/', vchr_files_alc[i]), sep = ",",
-              row.names = FALSE, col.names = FALSE)
-  
-}
-
-df_study_table_alc <- df_coord_prepped_alc |>
-  transmute(
-    study = Study.ID |> str_remove_all('-| '),
-    n1 = N,
-    t_thr = T.Threshold,
-  )|>
-  distinct()
-
-write.table(df_study_table_alc, file = paste0(chr_file_path, '/Results/all_alc_20241011/sdm_table.txt'), sep = "\t",
-            row.names = FALSE, col.names = TRUE, quote = FALSE)
-
-##### All Contrasts (Pos/Neg) - Nicotine #####
-
-df_coord_all_nic <- df_coord_info |>
-  left_join(df_covidence_info, by = c('Study.ID' = 'Study')) |>
-  filter(Drug.Type == 'Nicotine') |>
-  mutate(
-    N = case_when(
-      is.na(N.Sample2) ~ N.Total.Sample1,
-      TRUE ~ rowSums(across(matches('N.Total|N.Sample')))
-    ),
-    T.Threshold = qt(P.Threshold / 2, N-1, lower.tail = FALSE)
-  ) 
-
-df_coord_sep_nic <- df_coord_all_nic |>
-  transmute(
-    Study.ID,
-    N,
-    T.Threshold,
-  ) |>
-  distinct() |>
-  group_by(Study.ID) |>
-  mutate(
-    row = row_number()
-  ) |>
-  ungroup()
-
-df_coord_prepped_nic <- df_coord_all_nic |>
-  left_join(df_coord_sep_nic, by = join_by(Study.ID, N, T.Threshold)) |>
-  mutate(
-    Study.ID = paste0(row, Study.ID),
-    FileName = paste0(row, FileName)
-  )
-
-vchr_files_nic <- df_coord_prepped_nic |>
-  select(FileName) |>
-  distinct() |>
-  pull()
-
-for (i in 1:length(vchr_files_nic)) {
-  
-  df_coord_prepped_nic |>
-    filter(FileName == vchr_files_nic[i]) |>
-    select(X, Y, Z, T.Value) -> df_coord_file_nic
-  
-  write.table(df_coord_file_nic, file = paste0(chr_file_path, '/Results/all_nic_20241011/', vchr_files_nic[i]), sep = ",",
-              row.names = FALSE, col.names = FALSE)
-  
-}
-
-df_study_table_nic <- df_coord_prepped_nic |>
-  transmute(
-    study = Study.ID |> str_remove_all('-| '),
-    n1 = N,
-    t_thr = T.Threshold,
-  )|>
-  distinct()
-
-write.table(df_study_table_nic, file = paste0(chr_file_path, '/Results/all_nic_20241011/sdm_table.txt'), sep = "\t",
+write.table(df_study_table, file = paste0(chr_file_path, '/Results/all_20241217/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### 3+4 Way Contrasts #####
@@ -626,9 +387,10 @@ df_coord_all |>
   filter(row_number() == 1) |> 
   ungroup() |>
   summarise(
+    Analysis = 'All',
     Studies = length(Study.ID),
     N = sum(N)
-  )
+  ) -> df_all_sum
 
 df_coord_treatment |>
   select(Study.ID, N1, N2) |>
@@ -642,9 +404,10 @@ df_coord_treatment |>
     N = ifelse(Study.ID == 'Li 2020', N1, rowSums(across(matches('N\\d{1}$')))),
   ) |>
   summarise(
+    Analysis = 'Treatment',
     Studies = length(Study.ID),
     N = sum(N)
-  )
+  ) -> df_treatment_sum
 
 df_coord_time |>
   select(Study.ID, N1) |>
@@ -654,11 +417,12 @@ df_coord_time |>
   filter(row_number() == 1) |> 
   ungroup() |>
   summarise(
+    Analysis = 'Time',
     Studies = length(Study.ID),
     N = sum(N1)
-  )
+  ) -> df_time_sum
 
-df_coord_outcome_pre |>
+df_coord_outcome |>
   select(Study.ID, N1) |>
   distinct() |> 
   arrange(Study.ID, desc(N1)) |> 
@@ -666,9 +430,53 @@ df_coord_outcome_pre |>
   filter(row_number() == 1) |> 
   ungroup() |>
   summarise(
+    Analysis = 'Outcome',
     Studies = length(Study.ID),
     N = sum(N1)
-  )
+  ) -> df_outcome_sum
+
+df_coord_group |>
+  select(Study.ID, N1) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N1)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Analysis = 'Group',
+    Studies = length(Study.ID),
+    N = sum(N1)
+  ) -> df_group_sum
+
+df_coord_all |>
+  filter(Drug.Type == 'Alcohol') |>
+  select(Study.ID, N) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Analysis = 'All (Alcohol)',
+    Studies = length(Study.ID),
+    N = sum(N)
+  ) -> df_all_alc_sum
+
+df_coord_all |>
+  filter(Drug.Type == 'Nicotine') |>
+  select(Study.ID, N) |>
+  distinct() |> 
+  arrange(Study.ID, desc(N)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  summarise(
+    Analysis = 'All (Nicotine)',
+    Studies = length(Study.ID),
+    N = sum(N)
+  ) -> df_all_nic_sum
+
+df_sum_analyses <- rbind(df_all_sum, df_outcome_sum, df_time_sum, df_treatment_sum, df_group_sum, df_all_alc_sum, df_all_nic_sum)
 
 df_coord_info |>
   left_join(df_covidence_info, by = 'Study.ID') |>
@@ -676,5 +484,5 @@ df_coord_info |>
   distinct() |>
   group_by(Drug.Type) |>
   count() |>
-  arrange(n)
+  arrange(desc(n)) -> df_drug_types
 

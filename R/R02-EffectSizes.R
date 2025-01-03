@@ -13,7 +13,7 @@ library(camrprojects)
 # update file path with the location of Dropbox on your computer
 chr_file_path <- config::get('input-root')$dropbox
 
-df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Data Extraction/Effect Size Coding.xlsx'), sheet = 'Sheet2') |>
+df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Data Extraction/Effect Size Coding.xlsx'), sheet = 'Use') |>
   filter(!is.na(Outcome)) |>
   select(-c(contains('Question'), contains('Comment')))
 
@@ -41,7 +41,7 @@ df_raw_counts <- df_data_raw |>
 df_means_calc <- df_raw_means |>
   filter(!is.na(M1)) |>
   select(-starts_with('Count')) |>
-  filter(`Between or within group?` == 'within group') |>
+  filter(`Between or within group?` == 'within group') |> 
   mutate(
     # calculate SD from SE (SE * sqrt(n) = SD)
     SD1_from_SE1 = SE1 * (sqrt(N1)),
@@ -50,17 +50,17 @@ df_means_calc <- df_raw_means |>
     # combine presented and calculated SDs
     SD2 = coalesce(SD2, SD2_from_SE2),
     
-    # # we need to calculate correlation between paired groups to find value 
-    # # calculate within-groups standard deviation
-    # SD_Within = (SD2 - SD1)/sqrt(2 * (1 - corr)),
-    # # calculate Cohen's d
-    # Cohens_d = (M1 - M2)/SD_Within,
-    # # calculate variance of Cohen's d
-    # Cohens_d_variance = (
-    #   ((N1 + N2)/(N1 * N2)) + 
-    #     ((Cohens_d^2)/(2 * (N1 + N2)))
-    # ),
-    # Cohens_d_SE = sqrt(Cohens_d_variance)
+    # we need to calculate correlation between paired groups to find value
+    # calculate within-groups standard deviation
+    SD_Within = (SD2 - SD1)/(sqrt(2 * (1 - 0.5))),
+    # calculate Cohen's d
+    Cohens_d = (M1 - M2)/SD_Within,
+    # calculate variance of Cohen's d
+    Cohens_d_variance = (
+      ((N1 + N2)/(N1 * N2)) +
+        ((Cohens_d^2)/(2 * (N1 + N2)))
+    ),
+    Cohens_d_SE = sqrt(Cohens_d_variance)
   )
 
 df_means_calc <- df_raw_means |>
