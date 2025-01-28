@@ -2,35 +2,11 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-12-16
+# Last Modified: 2025-01-09
 
-func_brain_coord <- function (chr_file_path) {
+proc_brain_coord <- function (df_coord_raw, df_software_raw) {
   
-  df_software_raw <- read.csv(file.path(chr_file_path, 'Data Extraction/software.csv')) |>
-    select(Study.ID, File.Type, Txt.File) |>
-    mutate(
-      Study.ID = Study.ID |> recode('Vollstädt-Klein 2011' = 'Vollstadt-Klein 2011'),
-      File.Type = ifelse(Study.ID == 'Regier 2021', 'spm', File.Type) |> str_remove('\\?')
-    ) |>
-    group_by(Study.ID) |>
-    mutate(
-      instance = row_number(),
-      Study.ID = case_when(
-        Study.ID == 'Prisciandaro 2013' & instance == 1 ~ 'Prisciandaro 2013a',
-        Study.ID == 'Prisciandaro 2013' & instance == 2 ~ 'Prisciandaro 2013b',
-        Study.ID == 'Wiers 2015' & instance == 1 ~ 'Wiers 2015a',
-        Study.ID == 'Wiers 2015' & instance == 2 ~ 'Wiers 2015b',      
-        TRUE ~ Study.ID
-      )
-    ) |>
-    select(-instance)
-  
-  df_coord_raw <- read_xlsx(file.path(chr_file_path, 'Data Extraction/Brain_Coordinates.xlsx')) |>
-    select(-starts_with('...')) |>
-    rename(
-      N1 = `N.OneSample.Sample1 (All or Treatment)`,
-      N2 = `N.Sample2 (Placebo or Controls)`
-    ) |>
+  df_coord_prep <- df_coord_raw |>
     transmute(
       Study.ID = Study.ID |> str_remove('et al., '),
       Coordinate.Type,
@@ -69,11 +45,10 @@ func_brain_coord <- function (chr_file_path) {
       Outcome.Type = case_when(
         str_detect(outcome.type, 'abstinen|drinking|urine|lapse') ~ 'Direct',
         str_detect(outcome.type, 'craving|retention') ~ 'Proxy'
-      )
+      ),
+      Multi.Direction = interaction.direction
     ) |>
-    select(-c(VST.N1))
-  
-  df_coord_prep <- df_coord_raw |>
+    select(-c(VST.N1)) |>
     mutate(
       Study.Merge = str_extract(Study.ID, '^[a-zA-Z]+[\\-]{0,1}[a-zA-Z]+\\s\\d{4}+[a-b]{0,1}'),
     ) |>

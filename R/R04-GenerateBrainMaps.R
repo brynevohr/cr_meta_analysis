@@ -2,13 +2,33 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-12-17
+# Last Modified: 2025-01-16
 
 #### Load Data ####
 
 targets::tar_load_globals()
 tar_load(df_coord_info)
 tar_load(df_covidence_info)
+
+#### Helper Functions ####
+
+build_jackknife_tbl <- function (vchr_files) {
+  
+  mat <- matrix(0:0, nrow = length(vchr_files), ncol = length(vchr_files))
+  mat[upper.tri(mat)] <- 1
+  mat[lower.tri(mat)] <- 1
+  
+  df_tri <- as.data.frame(mat)
+  
+  colnames(df_tri) <- paste0('jk_', str_extract(vchr_files, '^([^.]+)'))
+  
+  df_tri |>
+    mutate(
+      study = str_extract(vchr_files, '^([^.]+)'),
+      .before = 1
+    )
+  
+}
 
 #### Generate Files ####
 
@@ -316,6 +336,75 @@ df_study_table <- df_coord_prepped |>
   distinct()
 
 write.table(df_study_table, file = paste0(chr_file_path, '/Results/all_20241217/sdm_table.txt'), sep = "\t",
+            row.names = FALSE, col.names = TRUE, quote = FALSE)
+
+##### Task x Time x Treatment #####
+
+df_coord_time_treat <- df_coord_info |>
+  left_join(df_covidence_info, by = 'Study.ID') |>
+  filter(Contrast.Type == 'Task X Time X Treatment' & Multi.Direction != 'exclude') |>
+  mutate(
+    N1 = N.Total.Sample1,
+    N2 = N.Sample2,
+    T.Value = case_when(
+      Multi.Direction == 'negative' ~ T.Value * -1,
+      Multi.Direction == 'positive' ~ T.Value
+    ),
+    T.Threshold = qt(P.Threshold / 2, N1-1, lower.tail = FALSE)
+  )
+
+df_coord_time_treat_sep <- df_coord_time_treat |>
+  transmute(
+    Study.ID,
+    N1,
+    N2,
+    T.Threshold,
+  ) |>
+  distinct() |>
+  group_by(Study.ID) |>
+  mutate(
+    row = row_number()
+  ) |>
+  ungroup()
+
+df_coord_time_treat_prepped <- df_coord_time_treat |>
+  left_join(df_coord_time_treat_sep, by = join_by(Study.ID, N1, N2, T.Threshold)) |>
+  mutate(
+    Study.ID = paste0(row, Study.ID),
+    FileName = paste0(row, FileName)
+  )
+
+vchr_files_time_treat <- df_coord_time_treat_prepped |>
+  select(FileName) |>
+  distinct() |>
+  pull()
+
+for (i in 1:length(vchr_files_time_treat)) {
+  
+  df_coord_time_treat_prepped |>
+    filter(FileName == vchr_files_time_treat[i]) |>
+    select(X, Y, Z, T.Value) -> df_coord_time_treat_file
+  
+  write.table(df_coord_time_treat_file, file = paste0(chr_file_path, '/Results/time_treatment_20250110/', vchr_files_time_treat[i]), sep = ",",
+              row.names = FALSE, col.names = FALSE)
+  
+}
+
+df_jk_time_treat <- build_jackknife_tbl(vchr_files_time_treat)
+
+df_study_table_time_treat <- df_coord_time_treat_prepped |>
+  transmute(
+    study = Study.ID |> str_remove_all('-| '),
+    n1 = N1,
+    n2 = N2,
+    t_thr = T.Threshold,
+    treatment_type = Active.Treatment,
+    treatment_type_num = Active.Treatment |> as.factor() |> forcats::fct_rev() |> as.integer()
+  ) |>
+  distinct() |>
+  left_join(df_jk_time_treat, by = 'study')
+
+write.table(df_study_table_time_treat, file = paste0(chr_file_path, '/Results/time_treatment_20250110/sdm_table.txt'), sep = "\t",
             row.names = FALSE, col.names = TRUE, quote = FALSE)
 
 ##### 3+4 Way Contrasts #####

@@ -2,28 +2,20 @@
 # Compute effect sizes for individual studies.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2024-10-16
+# Last Modified: 2025-01-09
 
-#### Load Libraries and Data ####
+#### Load Data ####
 
-library(tidyverse)
-library(readxl)
-library(camrprojects)
-
-# update file path with the location of Dropbox on your computer
-chr_file_path <- config::get('input-root')$dropbox
-
-df_data_raw <- read_xlsx(path = file.path(chr_file_path, 'Data Extraction/Effect Size Coding.xlsx'), sheet = 'Use') |>
-  filter(!is.na(Outcome)) |>
-  select(-c(contains('Question'), contains('Comment')))
+targets::tar_load_globals()
+tar_load(df_effects_raw)
 
 #### Process Raw Data ####
 
-df_raw_means <- df_data_raw |>
+df_raw_means <- df_effects_raw |>
   filter(!is.na(M1)) |>
   select(-starts_with('Count'))
 
-df_raw_counts <- df_data_raw |>
+df_raw_counts <- df_effects_raw |>
   filter(!is.na(`Count1 (using)`)) |>
   select(-c(starts_with('M'), starts_with('SD'), starts_with('SE'))) |>
   select(1:8)
