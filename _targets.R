@@ -15,7 +15,7 @@ source('R/R05-ResultsSDM.R')
 
 #### Set Options ####
 
-chr_file_path <- config::get('input-root')$dropbox
+chr_file_path <- config::get('file-root')$dropbox
 
 tar_option_set(
   packages = c('tidyr', 'dplyr', 'stringr', 'readr', 'purrr', 'lubridate', 'readxl', 'camrprojects')
