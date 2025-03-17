@@ -3,8 +3,8 @@ chr_bias_path|object|459400b15cc797f0|||||||||||||||
 chr_file_path|object|7254bf3a2bce31f6|||||||||||||||
 df_coord_info|stem|fbca5f8f7140d00a|1af488e354aeb33d|03904acaa7c33c53|1981756115||t20101.8870304082s|2bda0b93c58c7c07|14637|rds|local|vector|||0.059||
 df_coord_raw|stem|fab7e361f0c9272e|1c8d1c61fd865393|0ed166c1a755decf|-817175195||t20101.8617189114s|815f1821f2458518|15345|rds|local|vector|||0.245||
-df_covidence_info|stem|faaf0f3aeb2800cc|0d693de7664c7ed6|6226624a7ccb8de1|-320007180||t20102.9395564096s|bfa0b3483a253b7e|2666|rds|local|vector|||0.023||
-df_covidence_raw|stem|72b9c0ef2c27c6bb|7e3d9c8428edfd75|17b101c8b9e24c86|-984481068||t20097.92827181s|3f893c9b4cea2c63|33883|rds|local|vector|||0.011||
+df_covidence_info|stem|8375e295b2e257c3|0d693de7664c7ed6|0ca21aae14feafa0|-320007180||t20164.8193197896s|c1f08043ad715748|2113|rds|local|vector|||0.023||
+df_covidence_raw|stem|4a8ad6cc5f33f8a3|7e3d9c8428edfd75|17b101c8b9e24c86|-984481068||t20164.8193194267s|012f4139b1a1cedb|26835|rds|local|vector|||0.264||
 df_effects_raw|stem|727f9e8b9d745f5b|9a96c8689164fe9a|c6223f615ff6da4b|-584946329||t20097.9289732116s|5c6b45ebcbe0f2a8|3276|rds|local|vector|||0.074||
 df_fsl_cluster|stem|0c9fdb924e630c9a|1bad7bde878bca59|2188c3234300484f|1372243945||t20116.6221676304s|6e4661c78a5844de|907|rds|local|vector|||0.259||
 df_fsl_clusters|stem|0c9fdb924e630c9a|089242fec893f814|2e4745a6e3469229|-46859936||t20116.8470062685s|6e4661c78a5844de|907|rds|local|vector|||0.293||
