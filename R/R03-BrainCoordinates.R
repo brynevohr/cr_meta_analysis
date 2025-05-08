@@ -2,7 +2,7 @@
 # Script to process brain coordinate files for analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-01-09
+# Last Modified: 2025-04-29
 
 proc_brain_coord <- function (df_coord_raw, df_software_raw) {
   
@@ -42,6 +42,7 @@ proc_brain_coord <- function (df_coord_raw, df_software_raw) {
       Z,
       T.Value = t.value,
       P.Threshold = ifelse(corrected == 'y' & threshold == 0.05, 0.001, threshold),
+      Outcome = str_to_sentence(outcome.type),
       Outcome.Type = case_when(
         str_detect(outcome.type, 'abstinen|drinking|urine|lapse') ~ 'Direct',
         str_detect(outcome.type, 'craving|retention') ~ 'Proxy'

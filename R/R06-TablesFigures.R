@@ -2,7 +2,7 @@
 # Script to generate tables and figures for manuscript.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-03-17
+# Last Modified: 2025-05-08
 
 #### Load ####
 
@@ -10,6 +10,7 @@ targets::tar_load_globals()
 tar_load_everything()
 library(PRISMA2020)
 library(flextable)
+library(officer)
 
 #### PRISMA Diagram ####
 
@@ -35,14 +36,170 @@ read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
   side_boxes = TRUE
 ) |>
   PRISMA_save(
-    filename = file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA_diagram.svg'),
+    filename = file.path(chr_file_path, 'Results/Figures/PRISMA_diagram.svg'),
     filetype = 'svg',
     overwrite = TRUE
   )
 
+#### Study-Level Tables ####
+
+df_coord_info |> 
+  filter(Contrast.Type == 'Task X Outcome' & Time != 'Post Treatment') |> 
+  select(Study.ID, Outcome, Outcome.Type) |> 
+  distinct() |>
+  group_by(Study.ID, Outcome.Type) |>
+  summarise(
+    Outcome = paste0(Outcome, collapse = ', '),
+    .groups = 'drop'
+  ) |> 
+  mutate(
+    Outcome = paste0(Outcome.Type, ': ', Outcome |> str_replace('urine|urines', 'urine drug test') |> str_replace('injections \\(retention\\)', 'naltrexone injections (treatment retention)'))
+  ) |>
+  select(-Outcome.Type) -> df_outcomes
+
+df_study_characteristics <- df_coord_info |>
+  select(Study.ID, Contrast.Type) |>
+  distinct() |>
+  filter(str_detect(Contrast.Type, 'Task X Outcome$|Task X Time$|Task X Time X Treatment$')) |>
+  mutate(
+    Contrast.Type = Contrast.Type |> str_remove('Task X ') |> str_replace(' X ', '')
+  ) |>
+  pivot_wider(
+    names_from = Contrast.Type,
+    values_from = Contrast.Type
+  ) |> 
+  unite(col = 'Analyses', 2:4, sep = ', ', na.rm = TRUE) |>
+  right_join(df_covidence_info |> select(Study.ID, Drug.Type), by = join_by(Study.ID)) |>
+  mutate(
+    Analyses = paste0('Omnibus, ', Analyses) |> str_replace('Outcome', 'Predictive biomarker') |> str_replace('Time, TimeTreatment', 'Response biomarker (time, time x treatment)') |> str_replace('TimeTreatment', 'Response biomarker (time x treatment)') |> str_replace('Time', 'Response biomarker (time)') |> str_remove(', NA')
+  ) |> 
+  select(-Drug.Type) |>
+  arrange(Study.ID) |>
+  full_join(df_covidence_info, by = join_by(Study.ID)) |>
+  left_join(df_outcomes, by = join_by(Study.ID)) |>
+  transmute(
+    Study = Study.ID,
+    Analyses,
+    Treatment = Specific.Treatment,
+    Study.Design = Study.Design,
+    Cue.Type,
+    # Treatment.Type,
+    # Active.Treatment,
+    Time.Between.Scans = Time.Between.Scans |> as.character() |> replace_na('Baseline only'),
+    Predictive.Biomarker.Outcome = Outcome
+  ) |>
+  arrange(Study)
+
+df_study_population <- df_coord_info |>
+  mutate(
+    N.Analyzed = case_when(
+      # crossover design - don't double-count placebo and treatment
+      Contrast.Type == 'Task X Treatment' & Study.ID == 'Li 2020'~ N.Total.Sample1, 
+      TRUE ~ rowSums(across(c(N.Total.Sample1, N.Sample2)), na.rm = TRUE)
+    )
+  ) |>
+  select(Study.ID, N.Analyzed) |>
+  distinct()  |> 
+  arrange(Study.ID, desc(N.Analyzed)) |> 
+  group_by(Study.ID) |>
+  filter(row_number() == 1) |> 
+  ungroup() |>
+  right_join(df_covidence_info, by = join_by(Study.ID)) |>
+  transmute(
+    Study = Study.ID,
+    Primary.Substance = Drug.Type |> recode('Alcohol, Opioids, Stimulants, Cannabis, Hallucinogens' = 'Polysubstance'),
+    # Population,
+    N = N.Analyzed,
+    Percent.Female = round(N.Female/N*100, 1),
+    Age = ifelse(!is.na(Pooled.Age), Pooled.Age, 'Not Reported'),
+    Abstinent.Before.Treatment = Abstinent.At.Baseline
+  ) |>
+  arrange(Study)
+
 #### Table 1 ####
 
-df_table1_analyses <- df_coord_info |>
+left_join(df_study_characteristics, df_study_population, by = join_by(Study)) |>
+  left_join(df_covidence_info |> select(Study.ID, Treatment.Type, Active.Treatment), by = join_by(Study == Study.ID)) |>
+  separate(Age, into = c('Age', 'SD'), sep = ' ') |>
+  transmute(
+    Study.ID = Study,
+    Analyses,
+    Omnibus = str_detect(Analyses, 'Omnibus'),
+    Outcome = str_detect(Analyses, 'Predictive'),
+    Time = str_detect(Analyses, 'time\\)|time\\,'),
+    TimeTreatment = str_detect(Analyses, 'time x treatment'),
+    N,
+    Age = case_when(
+      str_detect(Age, 'Not') ~ NA,
+      TRUE ~ as.numeric(Age)
+    ),
+    SD = case_when(
+      str_detect(SD, 'Reported') ~ NA,
+      TRUE ~ SD |> str_remove_all('\\(|\\)') |> as.numeric()
+    ),
+    Percent.Female,
+    Pharmacological = str_detect(Treatment.Type, 'Pharma'), 
+    Psychosocial = str_detect(Treatment.Type, 'Behav'), 
+    Circuit.Based = str_detect(Treatment.Type, 'Brain')
+  ) |>
+  suppressWarnings() -> df_table1_prep
+
+sum_table1 <- function (df_table1_prep, var) {
+  
+  eqVar <- rlang::enquo(var)
+  dpVar <- deparse(substitute(var))
+  
+  df_table1_prep |>
+    filter(!!eqVar == TRUE) |>
+    mutate(
+      Age_Mean.Weighted = Age * N,
+      Age_SD.Weighted = (N-1) * SD^2
+    ) |>
+    summarise(
+      N.Studies = n(),
+      N.Subjects = sum(N),
+      Age_Mean = (sum(Age_Mean.Weighted, na.rm = TRUE)/sum(N)) |> round(1),
+      Age_SD = (sqrt(sum(Age_SD.Weighted, na.rm = TRUE)/(sum(N, na.rm = TRUE) - 51))) |> round(1),
+      Percent.Female_Mean = mean(Percent.Female) |> round(1),
+      Percent.Female_SD = sd(Percent.Female) |> round(1),
+      Pharmacological_N = sum(Pharmacological),
+      Pharmacological_Percent = round(Pharmacological_N/N.Studies*100),
+      Psychosocial_N = sum(Psychosocial),
+      Psychosocial_Percent = round(Psychosocial_N/N.Studies*100),
+      Circuit.Based_N = sum(Circuit.Based),
+      Circuit.Based_Percent = round(Circuit.Based_N/N.Studies*100)
+    ) |>
+    transmute(
+      Age = paste0(Age_Mean, ' (', Age_SD, ')'),
+      Percent.Female = paste0(Percent.Female_Mean, ' (', Percent.Female_SD, ')'),
+      Treatment.Type = '',
+      Pharmacological = paste0(Pharmacological_N, ' (', Pharmacological_Percent, '%)'),
+      Psychosocial = paste0(Psychosocial_N, ' (', Psychosocial_Percent, '%)'),
+      Circuit.Based = paste0(Circuit.Based_N, ' (', Circuit.Based_Percent, '%)'),
+    ) |>
+    t() |>
+    as.data.frame() |>
+    tibble::rownames_to_column('Measure') |>
+    mutate(Measure = ifelse(str_detect(Measure, 'Pharm|Psycho|Circuit'), paste0('--', Measure), Measure)) -> df_summary_all
+  
+  colnames(df_summary_all) <- c('Measure', dpVar)
+  
+  df_summary_all
+  
+}
+
+df_table1_sum <- reduce(
+  list(
+    sum_table1(df_table1_prep, var = Omnibus),
+    sum_table1(df_table1_prep, var = Outcome),
+    sum_table1(df_table1_prep, var = Time),
+    sum_table1(df_table1_prep, var = TimeTreatment)
+  ),
+  left_join,
+  by = join_by(Measure)
+)
+
+df_table1_n_analyses <- df_coord_info |>
   left_join(df_covidence_info, by = 'Study.ID') |>
   mutate(
     Contrast.Type = case_when(
@@ -63,17 +220,17 @@ df_table1_analyses <- df_coord_info |>
   filter(row_number() == 1) |> 
   ungroup() |>
   summarise(
-    Studies = length(Study.ID),
-    N = sum(N),
+    N.Studies = length(Study.ID),
+    N.Subjects = sum(N),
     .by = Contrast.Type
   ) |>
   rename(Analysis = Contrast.Type) |>
-  filter(str_detect(Analysis, 'Task X Outcome$|Task X Time$|Task X Treatment$|Task X Time X Treatment$')) |>
+  filter(str_detect(Analysis, 'Task X Outcome$|Task X Time$|Task X Time X Treatment$')) |>
   mutate(
     Analysis = Analysis |> str_remove('Task X ') |> str_replace(' X ', ' x ')
   )
 
-df_table1_all <- df_coord_info |>
+df_table1_n_all <- df_coord_info |>
   left_join(df_covidence_info, by = 'Study.ID') |>
   mutate(
     N = case_when(
@@ -82,118 +239,203 @@ df_table1_all <- df_coord_info |>
       TRUE ~ rowSums(across(c(N.Total.Sample1, N.Sample2)), na.rm = TRUE)
     )
   ) |>
-  select(Study.ID, Drug.Type, N) |>
+  select(Study.ID, N) |>
   distinct()  |> 
   arrange(Study.ID, desc(N)) |> 
   group_by(Study.ID) |>
   filter(row_number() == 1) |> 
   ungroup() |> 
-  mutate(
-    Alcohol = Drug.Type == 'Alcohol',
-    Alc.N = ifelse(Alcohol == TRUE, N, NA),
-    Nicotine = Drug.Type == 'Nicotine',
-    Nic.N = ifelse(Nicotine == TRUE, N, NA)
-  ) |>
-  select(-Drug.Type) |>
   summarise(
-    Studies.All = length(Study.ID),
-    Studies.Alcohol = sum(Alcohol, na.rm = TRUE),
-    Studies.Nicotine = sum(Nicotine, na.rm = TRUE),
-    N.All = sum(N),
-    N.Alcohol = sum(Alc.N, na.rm = TRUE),
-    N.Nicotine = sum(Nic.N, na.rm = TRUE)
-  ) |> 
-  pivot_longer(
-    cols = contains('Studies'),
-    names_to = 'Analysis',
-    values_to = 'Studies'
-  ) |> 
-  transmute(
-    Analysis = Analysis |> str_remove('Studies\\.'),
-    Studies,
-    N = Analysis |> case_match(
-      'All' ~ N.All,
-      'Alcohol' ~ N.Alcohol,
-      'Nicotine' ~ N.Nicotine
-    ),
-    Analysis = ifelse(Analysis == 'All', Analysis, paste0('All (', Analysis, ')'))
+    N.Studies = length(Study.ID),
+    N.Subjects = sum(N),
+  ) |>
+  mutate(
+    Analysis = 'Omnibus',
+    .before = N.Studies
   )
 
-df_table1_prep <- rbind(df_table1_analyses, df_table1_all) |>
+df_table1_n <- rbind(df_table1_n_analyses, df_table1_n_all) |>
   mutate(
-    Analysis = Analysis |> factor(levels = c(
-      'All',
-      'Outcome',
-      'Time',
-      'Treatment',
-      'Time x Treatment',
-      'All (Alcohol)',
-      'All (Nicotine)'
-    ))
+    Analysis = Analysis |>
+      recode('Time x Treatment' = 'TimeTreatment') |>
+      factor(levels = c('Omnibus', 'Outcome', 'Time', 'TimeTreatment'))
   ) |>
-  arrange(Analysis)
+  arrange(Analysis) |>
+  t() |>
+  as.data.frame() |>
+  tibble::rownames_to_column('Measure') |>
+  janitor::row_to_names(1) |>
+  rename(Measure = Analysis)
 
-#### Summary Table ####
-
-df_analyses <- df_coord_info |>
-  select(Study.ID, Contrast.Type) |>
-  distinct() |>
-  filter(str_detect(Contrast.Type, 'Task X Outcome$|Task X Time$|Task X Treatment$|Task X Time X Treatment$')) |>
+df_table1 <- rbind(df_table1_n, df_table1_sum) |>
   mutate(
-    Contrast.Type = Contrast.Type |> str_remove('Task X ') |> str_replace(' X ', '')
-  ) |>
-  pivot_wider(
-    names_from = Contrast.Type,
-    values_from = Contrast.Type
-  ) |> 
-  relocate(Treatment, .before = TimeTreatment) |>
-  unite(col = 'Analyses', 2:5, sep = ', ', na.rm = TRUE) |>
-  right_join(df_covidence_info |> select(Study.ID, Drug.Type), by = join_by(Study.ID)) |>
-  mutate(
-    Analyses = case_when(
-      Drug.Type == 'Alcohol' ~ paste0('All, ', Analyses, ', All (Alcohol)'),
-      Drug.Type == 'Nicotine' ~ paste0('All, ', Analyses, ', All (Nicotine)'),
-      TRUE ~ paste0('All, ', Analyses),
-    ) |> str_replace('TimeTreatment', 'Time x Treatment') |> str_remove(', NA')
-  ) |> 
-  select(-Drug.Type) |>
-  arrange(Study.ID)
+    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '--Circuit.Based' = '--Circuit-based')
+  )
 
-df_summary_table <- df_analyses |>
-  full_join(df_covidence_info, by = join_by(Study.ID)) |>
+#### Coordinate Tables ####
+
+df_coordinates_updated <- readxl::read_xlsx(path = file.path(chr_file_path, 'Results/Coordinates/SDM_Coordinates.xlsx'), sheet = 'SDM_Coordinates') |>
+  select(Analysis, MNI.Coordinate, Region.Final)
+
+df_sdm_results |> 
   transmute(
-    Study = Study.ID,
-    Analyses,
-    Study.Design = Study.Design |> str_replace('andomised', 'andomized'),
-    Cue.Type,
-    Drug.Type = Drug.Type |> recode('Alcohol, Opioids, Stimulants, Cannabis, Hallucinogens' = 'Polysubstance'),
-    Treatment.Type = Treatment.Type |> recode('Pharamcological' = 'Pharmacological'),
-    Specific.Treatment = NA,
-    Population = NA,
-    Percent.Female = NA,
-    Age = NA,
-    Time.Between.Scans = NA
+    Analysis = contrast,
+    Region = region,
+    MNI.Coordinate = paste(mni_x, mni_y, mni_z, sep = ', '),
+    Uncorrected_Voxels = voxels_uncorrected,
+    Uncorrected_Z = sdm_z_uncorrected,
+    Uncorrected_P = sdm_p_uncorrected,
+    Corrected_Voxels = voxels_tfceCorrected,
+    Corrected_Z = sdm_z_tfceCorrected,
+    Corrected_P = sdm_p_tfceCorrected,
+    Heterogeneity.I2 = I_2, 
+    Metabias.P = metabias_p, 
+    Excess.Significance.P = excess_sig_p
   ) |>
-  arrange(Study)
+  mutate(
+    across(matches('\\.P|_P'), ~case_when(
+      .x < 0.001 ~ '< 0.001',
+      TRUE ~ round(.x, 3) |> as.character()
+    )),
+    across(matches('\\.Z|_Z|\\.I'), ~round(.x, 3))
+  ) |>
+  left_join(df_coordinates_updated, by = join_by(Analysis, MNI.Coordinate)) |>
+  mutate(
+    Region = ifelse(!is.na(Region.Final), Region.Final, Region)
+  ) |>
+  select(-Region.Final) -> df_coord_prep
 
-df_summary_table |>
-  select(1:5) |>
-  ffcar::ffcar_flextable(c('Study', 'Study Design', 'Cue Type', 'Drug Type', 'Treatment Type'), int_font_size = 10) |>
-  vline(j = c(1), part = 'body') -> obj_flex_summary
+colnames(df_coord_prep) <- c('Analysis', 'Region', 'MNI Coordinate', 'Uncorrected_Voxels', 'Uncorrected_Z Score', 'Uncorrected_P-Value', 'TFCE Corrected_Voxels', 'TFCE Corrected_Z Score', 'TFCE Corrected_P-Value', 'Heterogeneity I2', 'Metabias \nP-Value', 'Excess Significance \nP-Value')
+
+df_coord_prep |>
+  filter(Analysis == 'All') |>
+  select(-Analysis) -> df_coord_omnibus
+
+df_coord_prep |>
+  filter(Analysis == 'OutcomePre') |>
+  select(-Analysis) -> df_coord_predictive
+
+df_coord_prep |>
+  filter(Analysis == 'Time') |>
+  select(-Analysis) -> df_coord_response_time
+
+df_coord_prep |>
+  filter(Analysis == 'TimeTreatment') |>
+  select(-Analysis) -> df_coord_time_treatment
+
+#### Print Outputs ####
+
+df_table1 |>
+  ffcar::ffcar_flextable(c('Measure', 'Omnibus', 'Predictive Biomarker', 'Response Biomarker \n(Time)', 'Response Biomarker \n(Time x Treatment)'), int_font_size = 10) |>
+  width(j = 1, width = 1.75, unit = "in") |>
+  compose(part = 'body', i = 5, j = 1,
+          value = as_paragraph('Treatment type; No. (%)', as_sup('a'))) -> obj_flex_table1
+
+fp_text_prop <- fp_text(font.size = 10)
+prop_mod <- update(fp_text_prop, vertical.align = 'superscript')
+
+tbl1_footnote_a <- fpar(ftext('a', prop = prop_mod), ftext(' Counts sum to greater than 100% as several studies used multiple treatment modalities.', prop = fp_text_prop))
+
+df_study_population |>
+  ffcar::ffcar_flextable(c('Study', 'Primary Substance', 'N', '% Female', 'Age', 'Abstinent/ Detoxified \nBefore Treatment'), int_font_size = 10) |>
+  # vline(j = c(1), part = 'body') |>
+  width(j = 1, width = 1.5, unit = "in") |>
+  width(j = 2, width = 2, unit = "in") |>
+  width(j = c(3:5), width = 1, unit = "in") -> obj_flex_population
+
+df_study_characteristics |>
+  ffcar::ffcar_flextable(c('Study', 'Included Meta-Analyses', 'Treatment', 'Study Design', 'Cue Type', 'Time Between Scans', 'Predictive Biomarker Outcome'), int_font_size = 10) |>
+  width(j = 1, width = 1.5, unit = "in") |>
+  width(j = c(2:3), width = 1.8, unit = "in") |>
+  width(j = c(4:6), width = 1, unit = "in") |>
+  width(j = 7, width = 1.5, unit = "in") -> obj_flex_characteristics
+
+df_coord_omnibus |>
+  ffcar::ffcar_flextable(colnames(df_coord_omnibus), int_font_size = 10) |>
+  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
+  compose(part = 'header', i = 1, j = 9,
+          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
+  width(j = 1, width = 1.75, unit = "in") |> 
+  width(j = 2, width = 1, unit = "in") |> 
+  width(j = c(3:8), width = 0.65, unit = "in") |> 
+  width(j = 9, width = 1.1, unit = "in") |> 
+  width(j = 10, width = 0.75, unit = "in") |> 
+  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_omnibus
+
+df_coord_predictive |>
+  ffcar::ffcar_flextable(colnames(df_coord_predictive), int_font_size = 10) |>
+  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
+  compose(part = 'header', i = 1, j = 9,
+          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
+  width(j = 1, width = 1.75, unit = "in") |> 
+  width(j = 2, width = 1, unit = "in") |> 
+  width(j = c(3:8), width = 0.65, unit = "in") |> 
+  width(j = 9, width = 1.1, unit = "in") |> 
+  width(j = 10, width = 0.75, unit = "in") |> 
+  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_predictive
+
+df_coord_response_time |>
+  ffcar::ffcar_flextable(colnames(df_coord_response_time), int_font_size = 10) |>
+  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
+  compose(part = 'header', i = 1, j = 9,
+          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
+  width(j = 1, width = 1.75, unit = "in") |> 
+  width(j = 2, width = 1, unit = "in") |> 
+  width(j = c(3:8), width = 0.65, unit = "in") |> 
+  width(j = 9, width = 1.1, unit = "in") |> 
+  width(j = 10, width = 0.75, unit = "in") |> 
+  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_response_time
+
+df_coord_time_treatment |>
+  ffcar::ffcar_flextable(colnames(df_coord_time_treatment), int_font_size = 10) |>
+  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
+  compose(part = 'header', i = 1, j = 9,
+          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
+  width(j = 1, width = 1.75, unit = "in") |> 
+  width(j = 2, width = 1, unit = "in") |> 
+  width(j = c(3:8), width = 0.65, unit = "in") |> 
+  width(j = 9, width = 1.1, unit = "in") |> 
+  width(j = 10, width = 0.75, unit = "in") |> 
+  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_time_treatment
 
 obj_doc <- officer::read_docx() |>
   extofficer::word_add_table(
-    obj_flex_summary,
-    string = 'eTable: Characteristics of Included Studies'
-  )
+    obj_flex_table1,
+    string = 'Table 1: Summary characteristics of included studies'
+  ) |>
+  body_add_fpar(tbl1_footnote_a) |>
+  body_add_break() |>
+  extofficer::word_add_table(
+    obj_flex_population,
+    string = 'eTable 1: Description of study demographics'
+  ) |>
+  body_add_break() |>
+  extofficer::word_add_table(
+    obj_flex_characteristics,
+    string = 'eTable 2: Description of study characteristics'
+  ) |>
+  body_add_break() |>
+  extofficer::word_add_table(
+    obj_flex_coord_omnibus,
+    string = 'eTable 3: Omnibus meta-analysis results'
+  ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_predictive,
+    string = 'eTable 4: Predictive biomarker meta-analysis results'
+  ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_response_time,
+    string = 'eTable 5: Response biomarker (time) meta-analysis results'
+  ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_time_treatment,
+    string = 'eTable 6: Response biomarker (time x treatment) meta-analysis results'
+  ) |>
+  body_end_section_landscape()
 
-chr_full_file_name <- 
-  chr_file_path %p% "/Results/Figures" %p% "/" %p% 
-  'Table-IncludedStudies' %p% 
-  format( Sys.time(), '%Y_%m_%d' ) %p% 
-  '.docx'
+chr_full_file_name <- paste0(chr_file_path, '/Results/Figures/Tables_', format(Sys.time(), '%Y_%m_%d'), '.docx')
 
-obj_doc %>% 
+obj_doc %>%
   print(
     chr_full_file_name
   )
