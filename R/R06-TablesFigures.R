@@ -140,7 +140,8 @@ left_join(df_study_characteristics, df_study_population, by = join_by(Study)) |>
     Percent.Female,
     Pharmacological = str_detect(Treatment.Type, 'Pharma'), 
     Psychosocial = str_detect(Treatment.Type, 'Behav'), 
-    Circuit.Based = str_detect(Treatment.Type, 'Brain')
+    Circuit.Based = str_detect(Treatment.Type, 'Brain'),
+    Primary.Substance
   ) |>
   suppressWarnings() -> df_table1_prep
 
@@ -167,7 +168,19 @@ sum_table1 <- function (df_table1_prep, var) {
       Psychosocial_N = sum(Psychosocial),
       Psychosocial_Percent = round(Psychosocial_N/N.Studies*100),
       Circuit.Based_N = sum(Circuit.Based),
-      Circuit.Based_Percent = round(Circuit.Based_N/N.Studies*100)
+      Circuit.Based_Percent = round(Circuit.Based_N/N.Studies*100),
+      Alcohol_N = sum(Primary.Substance == 'Alcohol'),
+      Alcohol_Percent = round(Alcohol_N/N.Studies*100),
+      Nicotine_N = sum(Primary.Substance == 'Nicotine'),
+      Nicotine_Percent = round(Nicotine_N/N.Studies*100),
+      Stimulants_N = sum(Primary.Substance == 'Stimulants'),
+      Stimulants_Percent = round(Stimulants_N/N.Studies*100),
+      Opioids_N = sum(Primary.Substance == 'Opioids'),
+      Opioids_Percent = round(Opioids_N/N.Studies*100),
+      Cannabis_N = sum(Primary.Substance == 'Cannabis'),
+      Cannabis_Percent = round(Cannabis_N/N.Studies*100),
+      Polysubstance_N = sum(Primary.Substance == 'Polysubstance'),
+      Polysubstance_Percent = round(Polysubstance_N/N.Studies*100)
     ) |>
     transmute(
       Age = paste0(Age_Mean, ' (', Age_SD, ')'),
@@ -176,11 +189,18 @@ sum_table1 <- function (df_table1_prep, var) {
       Pharmacological = paste0(Pharmacological_N, ' (', Pharmacological_Percent, '%)'),
       Psychosocial = paste0(Psychosocial_N, ' (', Psychosocial_Percent, '%)'),
       Circuit.Based = paste0(Circuit.Based_N, ' (', Circuit.Based_Percent, '%)'),
+      Primary.Substance = '',
+      Alcohol = paste0(Alcohol_N, ' (', Alcohol_Percent, '%)'),
+      Nicotine = paste0(Nicotine_N, ' (', Nicotine_Percent, '%)'),
+      Stimulants = paste0(Stimulants_N, ' (', Stimulants_Percent, '%)'),
+      Opioids = paste0(Opioids_N, ' (', Opioids_Percent, '%)'),
+      Cannabis = paste0(Cannabis_N, ' (', Cannabis_Percent, '%)'),
+      Polysubstance = paste0(Polysubstance_N, ' (', Polysubstance_Percent, '%)')
     ) |>
     t() |>
     as.data.frame() |>
     tibble::rownames_to_column('Measure') |>
-    mutate(Measure = ifelse(str_detect(Measure, 'Pharm|Psycho|Circuit'), paste0('--', Measure), Measure)) -> df_summary_all
+    mutate(Measure = ifelse(str_detect(Measure, 'Pharm|Psycho|Circuit|Alc|Nic|Stim|Opi|Cann|Poly'), paste0('--', Measure), Measure)) -> df_summary_all
   
   colnames(df_summary_all) <- c('Measure', dpVar)
   
@@ -269,7 +289,7 @@ df_table1_n <- rbind(df_table1_n_analyses, df_table1_n_all) |>
 
 df_table1 <- rbind(df_table1_n, df_table1_sum) |>
   mutate(
-    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '--Circuit.Based' = '--Circuit-based')
+    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '--Circuit.Based' = '--Circuit-based', 'Primary.Substance' = 'Primary substance; No. (%)')
   )
 
 #### Coordinate Tables ####
@@ -327,7 +347,7 @@ df_coord_prep |>
 
 df_table1 |>
   ffcar::ffcar_flextable(c('Measure', 'Omnibus', 'Predictive Biomarker', 'Response Biomarker \n(Time)', 'Response Biomarker \n(Time x Treatment)'), int_font_size = 10) |>
-  width(j = 1, width = 1.75, unit = "in") |>
+  width(j = 1, width = 2, unit = "in") |>
   compose(part = 'body', i = 5, j = 1,
           value = as_paragraph('Treatment type; No. (%)', as_sup('a'))) -> obj_flex_table1
 
