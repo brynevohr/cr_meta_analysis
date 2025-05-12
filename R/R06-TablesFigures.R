@@ -2,7 +2,7 @@
 # Script to generate tables and figures for manuscript.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-05-08
+# Last Modified: 2025-05-12
 
 #### Load ####
 
@@ -348,13 +348,23 @@ df_coord_prep |>
 df_table1 |>
   ffcar::ffcar_flextable(c('Measure', 'Omnibus', 'Predictive Biomarker', 'Response Biomarker \n(Time)', 'Response Biomarker \n(Time x Treatment)'), int_font_size = 10) |>
   width(j = 1, width = 2, unit = "in") |>
+  compose(part = 'header', i = 1, j = 3,
+          value = as_paragraph('Predictive Biomarker', as_sup('a'))) |>
+  compose(part = 'header', i = 1, j = 4,
+          value = as_paragraph('Response Biomarker \n(Time)', as_sup('b'))) |>
+  compose(part = 'header', i = 1, j = 5,
+          value = as_paragraph('Response Biomarker \n(Time x Treatment)', as_sup('c'))) |>
   compose(part = 'body', i = 5, j = 1,
-          value = as_paragraph('Treatment type; No. (%)', as_sup('a'))) -> obj_flex_table1
+          value = as_paragraph('Treatment type; No. (%)', as_sup('d'))) -> obj_flex_table1
 
 fp_text_prop <- fp_text(font.size = 10)
-prop_mod <- update(fp_text_prop, vertical.align = 'superscript')
+prop_mod_super <- update(fp_text_prop, vertical.align = 'superscript')
+prop_mod_italics <- update(fp_text_prop, italic = TRUE)
 
-tbl1_footnote_a <- fpar(ftext('a', prop = prop_mod), ftext(' Counts sum to greater than 100% as several studies used multiple treatment modalities.', prop = fp_text_prop))
+tbl1_footnote_a <- fpar(ftext('a', prop = prop_mod_super), ftext(' Studies reporting cue-induced activation measured before treatment that is statistically associated with a future clinical outcome (e.g., abstinence, relapse, craving reduction).', prop = fp_text_prop))
+tbl1_footnote_b <- fpar(ftext('b', prop = prop_mod_super), ftext(' Studies reporting within-subject changes in cue-induced activation from baseline (pre-treatment) to follow-up (post-treatment).', prop = fp_text_prop))
+tbl1_footnote_c <- fpar(ftext('c', prop = prop_mod_super), ftext(' Studies reporting significant interactions between time (pre- vs. post-treatment) and treatment group (active vs. control).', prop = fp_text_prop))
+tbl1_footnote_d <- fpar(ftext('d', prop = prop_mod_super), ftext(' Counts sum to greater than 100% as several studies used multiple treatment modalities.', prop = fp_text_prop))
 
 df_study_population |>
   ffcar::ffcar_flextable(c('Study', 'Primary Substance', 'N', '% Female', 'Age', 'Abstinent/ Detoxified \nBefore Treatment'), int_font_size = 10) |>
@@ -418,13 +428,25 @@ df_coord_time_treatment |>
   width(j = 10, width = 0.75, unit = "in") |> 
   width(j = 11, width = 1, unit = "in") -> obj_flex_coord_time_treatment
 
+
+tbl_coord_comment_1 <- fpar(ftext('I', prop = fp_text_prop), ftext('2', prop = prop_mod_super), ftext(' quantifies the proportion of variability in voxel-wise effect sizes that is due to true differences between studies, with higher values (e.g. >50) indicating greater heterogeneity and lower consistency in activation patterns across studies.', prop = fp_text_prop))
+
+tbl_coord_comment_2 <- fpar(ftext('The metabias ', prop = fp_text_prop), ftext('p', prop = prop_mod_italics), ftext('-value is a statistical measure used to detect potential publication bias or small-study effects in a meta-analysis. It assesses whether smaller studies tend to report disproportionately larger effect sizes compared to larger studies, which may suggest selective reporting of positive findings. If the metabias ', prop = fp_text_prop), ftext('p', prop = prop_mod_italics), ftext('-value is <0.05, this indicates statistically significant evidence of bias, suggesting that the results of the meta-analysis may be influenced by the selective publication of studies with larger or more favorable effects.', prop = fp_text_prop))
+
+tbl_coord_comment_3 <- fpar(ftext('The excess significance ', prop = fp_text_prop), ftext('p', prop = prop_mod_italics), ftext('-value tests whether there are more significant findings across studies than expected given their statistical power, with a ', prop = fp_text_prop), ftext('p', prop = prop_mod_italics), ftext('-value < 0.05 suggesting potential reporting bias or inflation of effects due to selective publication.', prop = fp_text_prop))
+
+par_linebreak <- fpar(ftext('', prop = fp_text_prop))
+
 obj_doc <- officer::read_docx() |>
   extofficer::word_add_table(
     obj_flex_table1,
     string = 'Table 1: Summary characteristics of included studies'
   ) |>
   body_add_fpar(tbl1_footnote_a) |>
-  body_add_break() |>
+  body_add_fpar(tbl1_footnote_b) |>
+  body_add_fpar(tbl1_footnote_c) |>
+  body_add_fpar(tbl1_footnote_d) |>
+  # body_add_break() |>
   extofficer::word_add_table(
     obj_flex_population,
     string = 'eTable 1: Description of study demographics'
@@ -451,6 +473,11 @@ obj_doc <- officer::read_docx() |>
     obj_flex_coord_time_treatment,
     string = 'eTable 6: Response biomarker (time x treatment) meta-analysis results'
   ) |>
+  body_add_fpar(tbl_coord_comment_1) |>
+  body_add_fpar(par_linebreak) |>
+  body_add_fpar(tbl_coord_comment_2) |>
+  body_add_fpar(par_linebreak) |>
+  body_add_fpar(tbl_coord_comment_3) |>
   body_end_section_landscape()
 
 chr_full_file_name <- paste0(chr_file_path, '/Results/Figures/Tables_', format(Sys.time(), '%Y_%m_%d'), '.docx')
