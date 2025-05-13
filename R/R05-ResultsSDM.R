@@ -3,17 +3,39 @@
 # Note: peak coordinate results are called "extracts".
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-01-28
+# Last Modified: 2025-05-13
 
 res_fsl_clusters <- function (chr_file_path) {
   
   # find all current results folders that may contain extracts
-  vchr_cluster_paths <- file.path(
+  vchr_cluster_paths_all <- file.path(
     chr_file_path,
     'Results',
     dir(file.path(chr_file_path, 'Results')) |>
       keep(str_detect, '\\w+_\\d{8}')
   )
+  
+  exclude_missing_output <- function (chr_cluster_path) {
+    
+    int_nrow <- dir(chr_cluster_path, full.names=TRUE, recursive = TRUE) |>
+      keep(str_detect, '\\.csv$') |>
+      set_names(~ .) |>
+      imap_dfr(~ {
+        df <- read.csv(.x)
+        df['file_name'] <- .y
+        df
+      }) |>
+      suppressWarnings() |>
+      nrow()
+    
+    data.frame(chr_cluster_path, exclude = int_nrow == 0)
+    
+  }
+  
+  # update file paths to exclude those missing required files
+  vchr_cluster_paths <- do.call(rbind, lapply(vchr_cluster_paths_all, exclude_missing_output)) |>
+    filter(exclude != TRUE) |> 
+    pull(chr_cluster_path)
   
   pull_cluster_output <- function (chr_cluster_path) {
     
@@ -49,19 +71,34 @@ res_fsl_clusters <- function (chr_file_path) {
     
   }
   
-  # load and process all SDM data extract results
+  # load and process all FSL results
   do.call(rbind, lapply(vchr_cluster_paths, pull_cluster_output))
   
 }
 
 res_sdm_clusters <- function (chr_file_path) {
   
-  vchr_cluster_paths <- file.path(
+  vchr_cluster_paths_all <- file.path(
     chr_file_path,
     'Results',
     dir(file.path(chr_file_path, 'Results')) |>
       keep(str_detect, '\\w+_\\d{8}')
   )
+  
+  exclude_missing_output <- function (chr_cluster_path) {
+    
+    int_length <- dir(chr_cluster_path, full.names=TRUE, recursive = FALSE) |>
+      keep(str_detect, '.htm$') |>
+      length()
+    
+    data.frame(chr_cluster_path, exclude = int_length == 0)
+    
+  }
+  
+  # update file paths to exclude those missing required files
+  vchr_cluster_paths <- do.call(rbind, lapply(vchr_cluster_paths_all, exclude_missing_output)) |>
+    filter(exclude != TRUE) |> 
+    pull(chr_cluster_path)
   
   pull_sdm_clusters <- function (chr_cluster_path) {
     
@@ -210,7 +247,21 @@ res_sdm_extracts <- function (chr_file_path) {
       # all tfce-corrected coordinates are dupes of uncorrected
       # tfce just filters out coordinates with tfce corrp > 0.95 
       filter(p_correction == 'uncorrected') |>
-      select(-c(p_correction, p_threshold, voxel_extent))
+      select(-c(p_correction, p_threshold, voxel_extent), -matches('_I00')) -> df_results
+    
+    if ('corrp_tfce' %in% colnames(df_results)) {return(df_results)} else {
+      
+      message(paste0('TFCE corrected results not included in ', unique(df_results$contrast), ' analysis.'))
+      
+      df_results |>
+        mutate(
+          corrp_voxel = NA,
+          corrp_voxel_neg = NA,
+          corrp_tfce = NA,
+          corrp_tfce_neg = NA
+        )
+      
+    }
     
   }
   
