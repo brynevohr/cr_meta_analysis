@@ -2,7 +2,7 @@
 # Script to generate tables and figures for manuscript.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-05-12
+# Last Modified: 2025-05-13
 
 #### Load ####
 
@@ -17,7 +17,7 @@ library(officer)
 # https://cran.r-project.org/web/packages/PRISMA2020/PRISMA2020.pdf 
 # interactive Shiny app: https://estech.shinyapps.io/prisma_flowdiagram/ 
 
-read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
+p_prisma <- read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
   PRISMA_data() |>
   PRISMA_flowdiagram(
   interactive = FALSE,
@@ -34,12 +34,14 @@ read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
   arrow_head = "normal",
   arrow_tail = "none",
   side_boxes = TRUE
-) |>
-  PRISMA_save(
-    filename = file.path(chr_file_path, 'Results/Figures/PRISMA_diagram.svg'),
-    filetype = 'svg',
-    overwrite = TRUE
-  )
+) 
+
+# p_prisma |>
+#   PRISMA_save(
+#     filename = file.path(chr_file_path, 'Results/Figures/PRISMA_diagram.svg'),
+#     filetype = 'svg',
+#     overwrite = TRUE
+#   )
 
 #### Study-Level Tables ####
 
@@ -200,7 +202,7 @@ sum_table1 <- function (df_table1_prep, var) {
     t() |>
     as.data.frame() |>
     tibble::rownames_to_column('Measure') |>
-    mutate(Measure = ifelse(str_detect(Measure, 'Pharm|Psycho|Circuit|Alc|Nic|Stim|Opi|Cann|Poly'), paste0('--', Measure), Measure)) -> df_summary_all
+    mutate(Measure = ifelse(str_detect(Measure, 'Pharm|Psycho|Circuit|Alc|Nic|Stim|Opi|Cann|Poly'), paste0('-- ', Measure), Measure)) -> df_summary_all
   
   colnames(df_summary_all) <- c('Measure', dpVar)
   
@@ -289,7 +291,7 @@ df_table1_n <- rbind(df_table1_n_analyses, df_table1_n_all) |>
 
 df_table1 <- rbind(df_table1_n, df_table1_sum) |>
   mutate(
-    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '--Circuit.Based' = '--Circuit-based', 'Primary.Substance' = 'Primary substance; No. (%)')
+    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '-- Circuit.Based' = '-- Circuit-based', 'Primary.Substance' = 'Primary substance; No. (%)')
   )
 
 #### Coordinate Tables ####
@@ -325,6 +327,12 @@ df_sdm_results |>
   ) |>
   select(-Region.Final) -> df_coord_prep
 
+# run to update manual coordinate review spreadsheet
+# df_coord_prep |>
+#   select(1:6) |>
+#   mutate(Region.Final = '') |>
+#   write.csv(file = file.path(chr_file_path, 'Results/Coordinates/SDM_Coordinates.csv'), row.names = FALSE)
+
 colnames(df_coord_prep) <- c('Analysis', 'Region', 'MNI Coordinate', 'Uncorrected_Voxels', 'Uncorrected_Z Score', 'Uncorrected_P-Value', 'TFCE Corrected_Voxels', 'TFCE Corrected_Z Score', 'TFCE Corrected_P-Value', 'Heterogeneity I2', 'Metabias \nP-Value', 'Excess Significance \nP-Value')
 
 df_coord_prep |>
@@ -342,6 +350,18 @@ df_coord_prep |>
 df_coord_prep |>
   filter(Analysis == 'TimeTreatment') |>
   select(-Analysis) -> df_coord_time_treatment
+
+df_coord_prep |>
+  filter(Analysis == 'AllAlc') |>
+  select(-Analysis) -> df_coord_omnibus_alc
+
+df_coord_prep |>
+  filter(Analysis == 'AllPharm') |>
+  select(-Analysis) -> df_coord_omnibus_pharm
+
+df_coord_prep |>
+  filter(Analysis == 'AllPsych') |>
+  select(-Analysis) -> df_coord_omnibus_psych
 
 #### Print Outputs ####
 
@@ -380,54 +400,48 @@ df_study_characteristics |>
   width(j = c(4:6), width = 1, unit = "in") |>
   width(j = 7, width = 1.5, unit = "in") -> obj_flex_characteristics
 
+format_flex_coord <- function (obj_flex) {
+  
+  obj_flex |>
+    separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
+    compose(part = 'header', i = 1, j = 9,
+            value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
+    width(j = 1, width = 1.75, unit = "in") |> 
+    width(j = 2, width = 1, unit = "in") |> 
+    width(j = c(3:8), width = 0.65, unit = "in") |> 
+    width(j = 9, width = 1.1, unit = "in") |> 
+    width(j = 10, width = 0.75, unit = "in") |> 
+    width(j = 11, width = 1, unit = "in")
+  
+}
+
 df_coord_omnibus |>
   ffcar::ffcar_flextable(colnames(df_coord_omnibus), int_font_size = 10) |>
-  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
-  compose(part = 'header', i = 1, j = 9,
-          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
-  width(j = 1, width = 1.75, unit = "in") |> 
-  width(j = 2, width = 1, unit = "in") |> 
-  width(j = c(3:8), width = 0.65, unit = "in") |> 
-  width(j = 9, width = 1.1, unit = "in") |> 
-  width(j = 10, width = 0.75, unit = "in") |> 
-  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_omnibus
+  format_flex_coord() -> obj_flex_coord_omnibus
 
 df_coord_predictive |>
   ffcar::ffcar_flextable(colnames(df_coord_predictive), int_font_size = 10) |>
-  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
-  compose(part = 'header', i = 1, j = 9,
-          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
-  width(j = 1, width = 1.75, unit = "in") |> 
-  width(j = 2, width = 1, unit = "in") |> 
-  width(j = c(3:8), width = 0.65, unit = "in") |> 
-  width(j = 9, width = 1.1, unit = "in") |> 
-  width(j = 10, width = 0.75, unit = "in") |> 
-  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_predictive
+  format_flex_coord() -> obj_flex_coord_predictive
 
 df_coord_response_time |>
   ffcar::ffcar_flextable(colnames(df_coord_response_time), int_font_size = 10) |>
-  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
-  compose(part = 'header', i = 1, j = 9,
-          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
-  width(j = 1, width = 1.75, unit = "in") |> 
-  width(j = 2, width = 1, unit = "in") |> 
-  width(j = c(3:8), width = 0.65, unit = "in") |> 
-  width(j = 9, width = 1.1, unit = "in") |> 
-  width(j = 10, width = 0.75, unit = "in") |> 
-  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_response_time
+  format_flex_coord() -> obj_flex_coord_response_time
 
 df_coord_time_treatment |>
   ffcar::ffcar_flextable(colnames(df_coord_time_treatment), int_font_size = 10) |>
-  separate_header(split = '_', opts = c("span-top", "bottom-vspan")) |>
-  compose(part = 'header', i = 1, j = 9,
-          value = as_paragraph('Heterogeneity \nI', as_sup('2'))) |> 
-  width(j = 1, width = 1.75, unit = "in") |> 
-  width(j = 2, width = 1, unit = "in") |> 
-  width(j = c(3:8), width = 0.65, unit = "in") |> 
-  width(j = 9, width = 1.1, unit = "in") |> 
-  width(j = 10, width = 0.75, unit = "in") |> 
-  width(j = 11, width = 1, unit = "in") -> obj_flex_coord_time_treatment
+  format_flex_coord() -> obj_flex_coord_time_treatment
 
+df_coord_omnibus_alc |>
+  ffcar::ffcar_flextable(colnames(df_coord_omnibus_alc), int_font_size = 10) |>
+  format_flex_coord() -> obj_flex_coord_omnibus_alc
+
+df_coord_omnibus_pharm |>
+  ffcar::ffcar_flextable(colnames(df_coord_omnibus_pharm), int_font_size = 10) |>
+  format_flex_coord() -> obj_flex_coord_omnibus_pharm
+
+df_coord_omnibus_psych |>
+  ffcar::ffcar_flextable(colnames(df_coord_omnibus_psych), int_font_size = 10) |>
+  format_flex_coord() -> obj_flex_coord_omnibus_psych
 
 tbl_coord_comment_1 <- fpar(ftext('I', prop = fp_text_prop), ftext('2', prop = prop_mod_super), ftext(' quantifies the proportion of variability in voxel-wise effect sizes that is due to true differences between studies, with higher values (e.g. >50) indicating greater heterogeneity and lower consistency in activation patterns across studies.', prop = fp_text_prop))
 
@@ -451,7 +465,7 @@ obj_doc <- officer::read_docx() |>
     obj_flex_population,
     string = 'eTable 1: Description of study demographics'
   ) |>
-  body_add_break() |>
+  # body_add_break() |>
   extofficer::word_add_table(
     obj_flex_characteristics,
     string = 'eTable 2: Description of study characteristics'
@@ -473,6 +487,19 @@ obj_doc <- officer::read_docx() |>
     obj_flex_coord_time_treatment,
     string = 'eTable 6: Response biomarker (time x treatment) meta-analysis results'
   ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_omnibus_alc,
+    string = 'eTable 7: Omnibus meta-analysis results: alcohol subgroup'
+  ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_omnibus_pharm,
+    string = 'eTable 8: Omnibus meta-analysis results: pharmacological treatment subgroup'
+  ) |>
+  extofficer::word_add_table(
+    obj_flex_coord_omnibus_psych,
+    string = 'eTable 9: Omnibus meta-analysis results: psychosocial treatment subgroup'
+  ) |>
+  # body_add_break() |>
   body_add_fpar(tbl_coord_comment_1) |>
   body_add_fpar(par_linebreak) |>
   body_add_fpar(tbl_coord_comment_2) |>
