@@ -2,7 +2,7 @@
 # Report to generate files for SPM analysis.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-01-16
+# Last Modified: 2025-05-13
 
 #### Load Data ####
 
@@ -35,6 +35,7 @@ build_jackknife_tbl <- function (vchr_files) {
 ##### Task X Time Contrasts #####
 
 df_coord_time <- df_coord_info |>
+  left_join(df_covidence_info, by = join_by(Study.ID)) |>
   filter(Contrast.Type == 'Task X Time') |>
   mutate(
     N1 = case_when(
@@ -89,6 +90,7 @@ df_study_table_time <- df_coord_time_prepped |>
     n1 = N1,
     n2 = N2,
     t_thr = T.Threshold,
+    time = Time.Between.Scans |> as.integer()
   )|>
   distinct()
 
@@ -399,7 +401,8 @@ df_study_table_time_treat <- df_coord_time_treat_prepped |>
     n2 = N2,
     t_thr = T.Threshold,
     treatment_type = Active.Treatment,
-    treatment_type_num = Active.Treatment |> as.factor() |> forcats::fct_rev() |> as.integer()
+    treatment_type_num = Active.Treatment |> as.factor() |> forcats::fct_rev() |> as.integer(),
+    time = Time.Between.Scans |> as.integer()
   ) |>
   distinct() |>
   left_join(df_jk_time_treat, by = 'study')
