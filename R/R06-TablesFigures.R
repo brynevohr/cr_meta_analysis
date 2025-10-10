@@ -2,13 +2,18 @@
 # Script to generate tables and figures for manuscript.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-05-13
+# Last Modified: 2025-10-01
 
 #### Load ####
 
 targets::tar_load_globals()
 tar_load_everything()
-library(PRISMA2020)
+
+# library(PRISMA2020)
+library(DiagrammeR)
+library(glue)
+library(DiagrammeRsvg)
+library(rsvg)
 library(flextable)
 library(officer)
 
@@ -17,31 +22,74 @@ library(officer)
 # https://cran.r-project.org/web/packages/PRISMA2020/PRISMA2020.pdf 
 # interactive Shiny app: https://estech.shinyapps.io/prisma_flowdiagram/ 
 
-p_prisma <- read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
-  PRISMA_data() |>
-  PRISMA_flowdiagram(
-  interactive = FALSE,
-  previous = FALSE,
-  other = FALSE,
-  detail_databases = TRUE,
-  detail_registers = FALSE,
-  fontsize = 12,
-  font = "Helvetica",
-  title_colour = "Goldenrod1",
-  greybox_colour = "Gainsboro",
-  main_colour = "Black",
-  arrow_colour = "Black",
-  arrow_head = "normal",
-  arrow_tail = "none",
-  side_boxes = TRUE
-) 
-
+# p_prisma <- read.csv(file.path(chr_file_path, 'Data Extraction/PRISMA/PRISMA.csv')) |>
+#   PRISMA_data() |>
+#   PRISMA_flowdiagram(
+#   interactive = FALSE,
+#   previous = FALSE,
+#   other = FALSE,
+#   detail_databases = TRUE,
+#   detail_registers = FALSE,
+#   fontsize = 12,
+#   font = "Helvetica",
+#   title_colour = "Goldenrod1",
+#   greybox_colour = "Gainsboro",
+#   main_colour = "Black",
+#   arrow_colour = "Black",
+#   arrow_head = "normal",
+#   arrow_tail = "none",
+#   side_boxes = TRUE
+# ) 
+# 
 # p_prisma |>
 #   PRISMA_save(
 #     filename = file.path(chr_file_path, 'Results/Figures/PRISMA_diagram.svg'),
 #     filetype = 'svg',
 #     overwrite = TRUE
 #   )
+
+diag_prisma <- grViz(
+  glue("digraph my_flowchart {{ 
+      graph[splines = ortho]
+      node [fontname = Helvetica, shape = box, width = 4, height = 1, minlen = 2]
+      
+        node1[label = <2705 Records identified through database searching<br ALIGN = 'LEFT'/>&emsp; - 583 PubMed<br ALIGN = 'LEFT'/>&emsp; - 1108 Embase<br ALIGN = 'LEFT'/>&emsp; - 360 PsycInfo<br ALIGN = 'LEFT'/>&emsp; - 300 Web of Science<br ALIGN = 'LEFT'/>&emsp; - 354 Cochrane Library<br ALIGN = 'LEFT'/>>]
+                
+        blank1[label = '', width = 0.01, height = 0.01]
+        excluded1[label = <1197 Duplicate records<br ALIGN = 'LEFT'/>>]
+        
+        node1 -> blank1[dir = none];
+        blank1 -> excluded1[minlen = 2];
+        {{ rank = same; blank1 excluded1 }}
+        
+        node2[label = <1508 Records screened in title/abstract review<br ALIGN = 'LEFT'/>>]
+        blank1 -> node2;
+                
+        blank2[label = '', width = 0.01, height = 0.01]
+        excluded2[label = <1342 Records excluded<br ALIGN = 'LEFT'/>>]
+        
+        node2 -> blank2[dir = none];
+        blank2 -> excluded2[minlen = 2];
+        {{ rank = same; blank2 excluded2 }}
+        
+        node3[label = <166 Full-text articles assessed for eligibility<br ALIGN = 'LEFT'/>>]
+        blank2 -> node3;
+                
+        blank3[label = '', width = 0.01, height = 0.01]
+        excluded3[label = <115 Articles excluded<br ALIGN = 'LEFT'/>&emsp; - 49 Not primary research<br ALIGN = 'LEFT'/>&emsp; - 19 Brain coordinates not presented<br ALIGN = 'LEFT'/>&emsp; - 12 Scan after intervention only<br ALIGN = 'LEFT'/>&emsp; - 11 No drug cues presented<br ALIGN = 'LEFT'/>&emsp; - 10 No treatment<br ALIGN = 'LEFT'/>&emsp; - 7 Single dose/session of treatment<br ALIGN = 'LEFT'/>&emsp; - 2 Not fMRI<br ALIGN = 'LEFT'/>&emsp; - 2 Pediatric population<br ALIGN = 'LEFT'/>&emsp; - 1 Less than 5 participants<br ALIGN = 'LEFT'/>&emsp; - 1 Not SUD population<br ALIGN = 'LEFT'/>&emsp; - 1 Not peer-reviewed research<br ALIGN = 'LEFT'/>>]
+        
+        node3 -> blank3[dir = none];
+        blank3 -> excluded3[minlen = 2];
+        {{ rank = same; blank3 excluded3 }}
+        
+        node4[label = <51 articles included in meta-analysis<br ALIGN = 'LEFT'/>>]
+        blank3 -> node4;
+      
+        
+     }}")
+)
+
+export_svg(diag_prisma) |> charToRaw() |> rsvg_pdf(file.path(chr_file_path, 'Results/Figures/PRISMA_diagram.pdf'))
 
 #### Study-Level Tables ####
 
