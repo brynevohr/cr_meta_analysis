@@ -2,7 +2,7 @@
 # Script to generate tables and figures for manuscript.
 #
 # Maintained by Bryn Evohr <bevohr@mgh.harvard.edu>.
-# Last Modified: 2025-10-01
+# Last Modified: 2025-11-20
 
 #### Load ####
 
@@ -108,9 +108,10 @@ df_coord_info |>
   select(-Outcome.Type) -> df_outcomes
 
 df_study_characteristics <- df_coord_info |>
-  select(Study.ID, Contrast.Type) |>
+  select(Study.ID, Contrast.Type, Time) |>
+  filter(str_detect(Contrast.Type, 'Task X Time$|Task X Time X Treatment$') | (Contrast.Type == 'Task X Outcome' & Time != 'Post Treatment')) |>
+  select(-Time) |>
   distinct() |>
-  filter(str_detect(Contrast.Type, 'Task X Outcome$|Task X Time$|Task X Time X Treatment$')) |>
   mutate(
     Contrast.Type = Contrast.Type |> str_remove('Task X ') |> str_replace(' X ', '')
   ) |>
