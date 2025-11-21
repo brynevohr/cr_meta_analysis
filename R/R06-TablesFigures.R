@@ -188,6 +188,7 @@ left_join(df_study_characteristics, df_study_population, by = join_by(Study)) |>
       TRUE ~ SD |> str_remove_all('\\(|\\)') |> as.numeric()
     ),
     Percent.Female,
+    Percent.Male = 100-Percent.Female,
     Pharmacological = str_detect(Treatment.Type, 'Pharma'), 
     Psychosocial = str_detect(Treatment.Type, 'Behav'), 
     Circuit.Based = str_detect(Treatment.Type, 'Brain'),
@@ -213,6 +214,8 @@ sum_table1 <- function (df_table1_prep, var) {
       Age_SD = (sqrt(sum(Age_SD.Weighted, na.rm = TRUE)/(sum(N, na.rm = TRUE) - 51))) |> round(1),
       Percent.Female_Mean = mean(Percent.Female) |> round(1),
       Percent.Female_SD = sd(Percent.Female) |> round(1),
+      Percent.Male_Mean = mean(Percent.Male) |> round(1),
+      Percent.Male_SD = sd(Percent.Male) |> round(1),
       Pharmacological_N = sum(Pharmacological),
       Pharmacological_Percent = round(Pharmacological_N/N.Studies*100),
       Psychosocial_N = sum(Psychosocial),
@@ -235,6 +238,7 @@ sum_table1 <- function (df_table1_prep, var) {
     transmute(
       Age = paste0(Age_Mean, ' (', Age_SD, ')'),
       Percent.Female = paste0(Percent.Female_Mean, ' (', Percent.Female_SD, ')'),
+      Percent.Male = paste0(Percent.Male_Mean, ' (', Percent.Male_SD, ')'),
       Treatment.Type = '',
       Pharmacological = paste0(Pharmacological_N, ' (', Pharmacological_Percent, '%)'),
       Psychosocial = paste0(Psychosocial_N, ' (', Psychosocial_Percent, '%)'),
@@ -339,7 +343,7 @@ df_table1_n <- rbind(df_table1_n_analyses, df_table1_n_all) |>
 
 df_table1 <- rbind(df_table1_n, df_table1_sum) |>
   mutate(
-    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '-- Circuit.Based' = '-- Circuit-based', 'Primary.Substance' = 'Primary substance; No. (%)')
+    Measure = Measure |> recode('N.Studies' = 'No. of studies', 'N.Subjects' = 'No. of subjects', 'Age' = 'Age in years; Mean (SD)', 'Percent.Female' = '% Female; Mean (SD)', 'Percent.Male' = '% Male; Mean (SD)', 'Treatment.Type' = 'Treatment type; No. (%)', '-- Circuit.Based' = '-- Circuit-based', 'Primary.Substance' = 'Primary substance; No. (%)')
   )
 
 #### Coordinate Tables ####
